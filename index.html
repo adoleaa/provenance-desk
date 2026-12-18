@@ -1,0 +1,1321 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Provenance Desk</title>
+<meta name="description" content="Score a draft for AI-style writing, check similarity against your own sources, and rewrite with facts and citations preserved. Runs in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a writing desk. Draft on the left; on the right three instruments, each a tab card with its own dial. */
+:root{
+  --bg:#f3f4f1; --panel:#fbfbf9; --ink:#1c2321; --muted:#5d6763; --line:#d9ddd8; --soft:#e8ebe6;
+  --accent:#2f5d50; --accent-ink:#ffffff; --accent-tint:#dfe9e4;
+  --good:#2f7a4f; --warn:#b07a12; --bad:#b2402f; --good-t:#dcefe2; --warn-t:#f6ead0; --bad-t:#f5dcd6;
+  --s1:#c9dff7; --s2:#f3d6c1; --s3:#dcd2f2; --s4:#cfeadf; --para:#b07a12;
+  --chg:#dcefe2; --old:#efe2de; --shadow:0 1px 2px rgba(28,35,33,.06),0 8px 24px -16px rgba(28,35,33,.18);
+  --f-ui:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"Spline Sans Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#131817; --panel:#1a201e; --ink:#e6ebe8; --muted:#9aa5a0; --line:#2c3532; --soft:#222a27;
+  --accent:#7fbfa8; --accent-ink:#0f1a16; --accent-tint:#21362f;
+  --good:#6fc28f; --warn:#e0b04a; --bad:#ec7f6c; --good-t:#1d3326; --warn-t:#3a2e14; --bad-t:#3d211c;
+  --s1:#1f3a5a; --s2:#4a3020; --s3:#352a52; --s4:#1e4034; --para:#e0b04a;
+  --chg:#1d3326; --old:#35221e; --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 24px -16px rgba(0,0,0,.6); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#131817; --panel:#1a201e; --ink:#e6ebe8; --muted:#9aa5a0; --line:#2c3532; --soft:#222a27;
+  --accent:#7fbfa8; --accent-ink:#0f1a16; --accent-tint:#21362f;
+  --good:#6fc28f; --warn:#e0b04a; --bad:#ec7f6c; --good-t:#1d3326; --warn-t:#3a2e14; --bad-t:#3d211c;
+  --s1:#1f3a5a; --s2:#4a3020; --s3:#352a52; --s4:#1e4034; --para:#e0b04a;
+  --chg:#1d3326; --old:#35221e; --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 24px -16px rgba(0,0,0,.6); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:22px 48px}
+.wrap{max-width:1240px;margin:0 auto;display:grid;gap:16px}
+
+/* Header */
+header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}
+.brand{display:flex;gap:12px;align-items:center;min-width:0}
+.logo{width:38px;height:38px;flex:none;color:var(--accent)}
+h1{font-size:22px;font-weight:700;letter-spacing:-.015em;line-height:1.2;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:1px 0 0;font-size:13.5px;max-width:64ch}
+.top-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.status{display:inline-flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:var(--panel)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
+.status.on .dot{background:var(--good)} .status.off .dot{background:var(--muted)}
+
+/* Surfaces and controls */
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0;box-shadow:var(--shadow)}
+.panel .panel{box-shadow:none;border-radius:0}
+.label{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+textarea{width:100%;font:inherit;font-size:15px;line-height:1.6;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;resize:vertical;transition:border-color .12s}
+textarea:hover{border-color:var(--muted)}
+textarea:focus,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,.reader [tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#draft{min-height:300px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.spread{justify-content:space-between}
+button{font:inherit;font-size:14px;font-weight:600;border-radius:8px;padding:8px 14px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:inline-flex;align-items:center;gap:7px;transition:background-color .12s,border-color .12s,opacity .12s}
+button:hover:not(:disabled){background:var(--soft)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.primary:hover:not(:disabled){background:var(--accent);opacity:.9}
+button.ghost{background:transparent}
+button:disabled{opacity:.5;cursor:not-allowed}
+button svg{width:16px;height:16px;flex:none}
+.meta{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+select,input[type=number]{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
+.note{font-size:13px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0}
+details summary{cursor:pointer}
+details.how{border-top:1px solid var(--soft);padding-top:10px}
+details.how summary{font-weight:600;font-size:13.5px;color:var(--muted)}
+details.how p{font-size:13px;color:var(--muted);margin:8px 0 0;max-width:72ch}
+
+/* Draft drop zone */
+.dropwrap{position:relative}
+#draft.drag{outline:2px dashed var(--accent);outline-offset:2px;background:var(--accent-tint)}
+.dropwrap:has(#draft.drag)::after{content:"Drop the file to load it";position:absolute;inset:0;display:grid;place-items:center;border-radius:8px;background:var(--accent-tint);color:var(--ink);font-weight:600;pointer-events:none}
+.filemsg{font-size:13px}
+
+/* Report drawer */
+.report{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));align-items:end;gap:14px 20px}
+fieldset{border:none;margin:0;padding:0;min-width:0;display:grid;gap:6px}
+legend{padding:0;margin-bottom:6px}
+.seg{position:relative;display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg);width:max-content;max-width:100%}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label,.seg button{padding:7px 14px;font-weight:600;font-size:14px;cursor:pointer;color:var(--muted);border:none;border-radius:0;background:transparent}
+.seg input:checked+label,.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg input:focus-visible+label{outline:2px solid var(--accent);outline-offset:-2px}
+.opts{display:flex;flex-wrap:wrap;gap:6px 14px}
+.opts label{display:inline-flex;gap:6px;align-items:center;font-size:14px}
+.report-go{display:grid;gap:6px;justify-items:start}
+
+/* Tab cards: the three results at a glance */
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tab{display:grid;gap:1px;justify-items:start;text-align:left;padding:10px 12px;border-radius:10px;background:var(--bg);min-width:0;font-weight:400}
+.tab:hover:not(:disabled){background:var(--bg);border-color:var(--muted)}
+.tab[aria-selected="true"],.tab[aria-selected="true"]:hover:not(:disabled){background:var(--panel);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.tk{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.tv{font-family:var(--f-mono);font-size:22px;font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums}
+.ts{font-size:12px;color:var(--muted);line-height:1.3}
+.tab[data-tone="good"] .tv{color:var(--good)} .tab[data-tone="warn"] .tv{color:var(--warn)} .tab[data-tone="bad"] .tv{color:var(--bad)}
+
+/* Score dial */
+.score{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:center}
+.gauge{position:relative;width:112px;height:112px;flex:none}
+.gauge svg{width:100%;height:100%;display:block}
+.gtrack{fill:none;stroke:var(--soft);stroke-width:10}
+.gval{fill:none;stroke:var(--accent);stroke-width:10;stroke-linecap:round;transition:stroke-dasharray .5s ease}
+.gauge[data-tone="good"] .gval{stroke:var(--good)} .gauge[data-tone="warn"] .gval{stroke:var(--warn)} .gauge[data-tone="bad"] .gval{stroke:var(--bad)}
+.gtick{stroke:var(--panel);stroke-width:2.5}
+.gnum{position:absolute;inset:0;display:grid;place-items:center}
+.big{font-family:var(--f-mono);font-size:27px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.score-meta{display:grid;gap:6px;min-width:0;flex:1 1 200px}
+.score-meta .meta{margin:0}
+.scale{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--muted)}
+.scale span{display:inline-flex;align-items:center;gap:5px}
+.scale i{width:8px;height:8px;border-radius:50%;flex:none}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px}
+.p-good{background:var(--good-t);color:var(--good)} .p-warn{background:var(--warn-t);color:var(--warn)} .p-bad{background:var(--bad-t);color:var(--bad)}
+.bg-good{background:var(--good)} .bg-warn{background:var(--warn)} .bg-bad{background:var(--bad)}
+
+/* Reader, highlights, inspector */
+.reader{font-size:15px;line-height:1.75;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.reader mark{color:inherit;border-radius:3px;padding:1px 1px}
+.reader [data-s],.reader [data-m]{cursor:pointer}
+.reader [data-s]:hover,.reader [data-m]:hover{box-shadow:0 0 0 1px var(--muted)}
+.reader .sel,.reader .sel:hover{box-shadow:0 0 0 2px var(--accent)}
+.ai-3{background:var(--bad-t)} .ai-2{background:var(--warn-t)} .ai-1{background:transparent}
+.para{text-decoration:underline wavy var(--para);text-underline-offset:3px;border-radius:3px}
+.d-old{background:var(--old)} .d-new{background:var(--chg)}
+.swatch{width:12px;height:12px;border-radius:3px;display:inline-block;vertical-align:middle;margin-right:6px;border:1px solid var(--line)}
+.legend{gap:4px 14px}
+.inspector{border:1px solid var(--accent);border-radius:8px;background:var(--accent-tint);padding:10px 12px;display:grid;gap:8px;font-size:13.5px}
+.insp-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.insp-head b{font-weight:600}
+.xbtn{padding:3px 9px;font-size:12.5px}
+.reasons{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0}
+.reasons dt{font-weight:600} .reasons dd{margin:0;overflow-wrap:anywhere}
+.insp-p{margin:0;overflow-wrap:anywhere}
+.insp-src{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow-wrap:anywhere}
+.insp-src mark{color:inherit;border-radius:3px;padding:0 1px}
+
+/* Signals and tables */
+.signals{display:grid}
+.sig{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-top:1px solid var(--soft)}
+.sig b{font-weight:600}.sig .v{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right}
+.sig small{grid-column:1/-1;color:var(--muted);font-size:12.5px}
+.src{border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:6px;background:var(--bg)}
+.src input{font:inherit;font-weight:600;border:none;background:transparent;color:var(--ink);padding:2px 0;width:100%}
+.src textarea{min-height:90px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+td,th{text-align:left;padding:7px 8px;border-top:1px solid var(--soft);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;border-top:none}
+td.n{font-family:var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+
+/* Rewrite */
+.prog{height:3px;background:var(--soft);border-radius:999px;overflow:hidden}
+.prog i{display:block;width:35%;height:100%;background:var(--accent);border-radius:999px;animation:slide 1.3s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.rchart{width:100%;max-width:420px;height:auto;display:block}
+.rc-line{fill:none;stroke:var(--muted);stroke-width:1.5}
+.rc-thr{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+.rc-dot{fill:var(--panel);stroke:var(--muted);stroke-width:1.5}
+.rc-dot.kept{fill:var(--good);stroke:var(--good)}
+.rc-t{fill:var(--muted);font-size:10px;font-family:var(--f-ui)}
+.rc-v{fill:var(--ink);font-size:11px;font-family:var(--f-mono)}
+.rc-v.kept{fill:var(--good);font-weight:500}
+.rounds{margin:0;padding-left:20px;display:grid;gap:2px}
+.rounds li.kept{color:var(--good);font-weight:600}
+.out{min-height:160px}
+.diff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:560px){.diff{grid-template-columns:minmax(0,1fr)}}
+.diff>div{display:grid;gap:6px;min-width:0;align-content:start}
+.diff .reader{max-height:300px;font-size:14px;line-height:1.65}
+.compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:480px){.compare{grid-template-columns:minmax(0,1fr)}}
+.compare>div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.compare .k{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.compare .v{font-family:var(--f-mono);font-size:18px;font-variant-numeric:tabular-nums}
+.checks{margin:0;padding-left:20px}
+.checks li{margin:2px 0}
+.ok{color:var(--good)} .bad{color:var(--bad)}
+.fixes{display:grid;gap:4px;max-height:220px;overflow:auto;font-size:13px}
+.fixes label{display:flex;gap:8px;align-items:flex-start}
+.fixes s{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0;max-width:min(520px,calc(100vw - 32px));width:100%;box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.dlg{display:grid;gap:8px;padding:18px}
+.dlg h2{margin:0 0 4px;font-size:18px}
+.dlg input[type=password],.dlg input[type=text],.dlg input[type=url],.dlg select{width:100%;font:inherit;font-size:14px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="5" opacity=".22"/><path d="M20 5a15 15 0 0 1 13 22.5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/></svg>
+      <div>
+        <h1>Provenance Desk</h1>
+        <p class="sub">Score a draft for AI-style writing, check it against your sources, and rewrite it with facts and citations intact.</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="status" id="claudeChip"><i class="dot"></i><span id="claudeState">Checking AI settings…</span></span>
+      <button id="settingsBtn" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>AI settings</button>
+      <button id="reportBtn" aria-expanded="false" aria-controls="reportPanel"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg>Download report</button>
+    </div>
+  </header>
+
+  <section class="panel report" id="reportPanel" aria-label="Download report" hidden>
+    <fieldset>
+      <legend class="label">Format</legend>
+      <div class="seg">
+        <input type="radio" name="rfmt" id="rfPdf" value="pdf" checked><label for="rfPdf">PDF</label>
+        <input type="radio" name="rfmt" id="rfDocx" value="docx"><label for="rfDocx">Word</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend class="label">Include</legend>
+      <div class="opts">
+        <label><input type="checkbox" id="rAi" checked> AI signal</label>
+        <label><input type="checkbox" id="rSim" checked> Similarity</label>
+        <label><input type="checkbox" id="rRw" disabled> Rewrite</label>
+      </div>
+    </fieldset>
+    <div class="report-go">
+      <button class="primary" id="reportGo">Download</button>
+      <span class="meta filemsg" id="reportMsg">The report downloads straight to your device.</span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="draftLbl">
+      <div class="row spread"><span class="label" id="draftLbl">Draft</span><span class="meta" id="wc">0 words</span></div>
+      <div class="dropwrap"><textarea id="draft" spellcheck="true" aria-labelledby="draftLbl"></textarea></div>
+      <div class="row">
+        <button class="primary" id="scanBtn">Scan draft</button>
+        <button id="uploadBtn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.5v-8M4.5 6 8 2.5 11.5 6M2.5 13.5h11"/></svg>Upload Word, PDF or text</button>
+        <button class="ghost" id="exampleBtn">Load example</button>
+        <button class="ghost" id="clearBtn">Clear</button>
+        <input type="file" id="fileIn" accept=".docx,.pdf,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+      </div>
+      <span class="meta filemsg" id="fileMsg">Or drop a .docx, .pdf or .txt file onto the draft box.</span>
+      <p class="note" id="exampleNote">The draft and source loaded now are a made-up example, so you can see each check working. Paste your own text to replace them.</p>
+    </section>
+
+    <section class="panel">
+      <div class="tabs" role="tablist" aria-label="Checks">
+        <button class="tab" role="tab" id="t-ai" aria-selected="true" aria-controls="v-ai"><span class="tk">AI signal</span><span class="tv" id="tabAi">--</span><span class="ts" id="tabAiS">Not scanned</span></button>
+        <button class="tab" role="tab" id="t-sim" aria-selected="false" aria-controls="v-sim" tabindex="-1"><span class="tk">Similarity</span><span class="tv" id="tabSim">--</span><span class="ts" id="tabSimS">Not scanned</span></button>
+        <button class="tab" role="tab" id="t-hum" aria-selected="false" aria-controls="v-hum" tabindex="-1"><span class="tk">Rewrite</span><span class="tv" id="tabRw">--</span><span class="ts" id="tabRwS">Not run yet</span></button>
+      </div>
+
+      <!-- AI SIGNAL -->
+      <div id="v-ai" role="tabpanel" aria-labelledby="t-ai" class="panel" style="border:none;padding:0">
+        <div class="score">
+          <div class="gauge" id="aiGauge"><div class="gnum"><span class="big" id="aiPct">--</span></div></div>
+          <div class="score-meta">
+            <div><span class="pill" id="aiBand">Not scanned</span></div>
+            <p class="meta" id="aiSub"></p>
+            <div class="scale"><span><i class="bg-good"></i>under 20% low</span><span><i class="bg-warn"></i>20 to 49% mixed</span><span><i class="bg-bad"></i>50%+ strong</span></div>
+          </div>
+        </div>
+        <div class="reader" id="aiReader" aria-label="Draft with sentence highlights"></div>
+        <div class="row meta legend"><span><span class="swatch ai-3"></span>likely AI style</span><span><span class="swatch ai-2"></span>borderline</span><span>Select a highlighted sentence to see why.</span></div>
+        <div class="inspector" id="aiInspect" aria-live="polite" hidden></div>
+        <div class="row">
+          <button id="judgeBtn" hidden>Get an AI second opinion</button>
+          <span class="meta" id="judgeState"></span>
+        </div>
+        <div class="signals" id="signals"></div>
+        <details class="how"><summary>How the score works</summary><p>Overlapping 5-sentence windows are scored on seven style signals from the detection literature (sentence-length variation, stock vocabulary, template phrases, transition openers, contractions, word length, list triads), and each sentence takes the average of its windows, the way Turnitin segments text. The % is the share of prose words in flagged sentences. Below 20% shows as an asterisk, as Turnitin does, because low scores are unreliable. The Register setting on the Rewrite tab also tunes scoring: long words count for less in Academic, since formal human writing uses them too. This is an estimate from style, not a Turnitin, GPTZero or Pangram result: those use trained models and also detect rewriting tools.</p></details>
+      </div>
+
+      <!-- SIMILARITY -->
+      <div id="v-sim" role="tabpanel" aria-labelledby="t-sim" class="panel" style="border:none;padding:0" hidden>
+        <div class="score">
+          <div class="gauge" id="simGauge"><div class="gnum"><span class="big" id="simPct">--</span></div></div>
+          <div class="score-meta">
+            <div><span class="pill" id="simBand">Not scanned</span></div>
+            <p class="meta" id="simSub"></p>
+            <div class="scale"><span><i class="bg-good"></i>under 25%</span><span><i class="bg-warn"></i>25 to 49%</span><span><i class="bg-bad"></i>50%+</span></div>
+          </div>
+        </div>
+        <div class="row">
+          <label class="meta" for="minMatch">Ignore matches under</label>
+          <input type="number" id="minMatch" min="4" max="20" value="8" style="width:4.5em"> <span class="meta">words</span>
+          <label class="meta"><input type="checkbox" id="exQuotes" checked> Exclude quoted text</label>
+        </div>
+        <div class="reader" id="simReader" aria-label="Draft with matched passages"></div>
+        <div class="row meta legend" id="simLegend"></div>
+        <div class="inspector" id="simInspect" aria-live="polite" hidden></div>
+        <div class="tablewrap"><table id="simTable"></table></div>
+        <div class="label">Sources to compare against</div>
+        <div id="sources" style="display:grid;gap:10px"></div>
+        <div class="row"><button class="ghost" id="addSrc">Add source</button><button class="ghost" id="addSrcFile">Add sources from files</button><input type="file" id="srcFileIn" accept=".docx,.pdf,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" multiple hidden><span class="meta filemsg" id="srcFileMsg"></span></div>
+        <details class="how"><summary>How the similarity check works</summary><p>This checks only the sources you paste here. Turnitin compares against the web, journals and about 1.9 billion past submissions, which a page cannot reach. Methods: exact runs found by n-gram seeding and extension (Turnitin's default ignores runs under 8 words), winnowed 5-gram fingerprints for overall overlap (the MOSS method), and bag-of-words cosine to flag sentences that look paraphrased. A paraphrase without a citation is still plagiarism; use Quote and cite to fix a match.</p></details>
+      </div>
+
+      <!-- REWRITE -->
+      <div id="v-hum" role="tabpanel" aria-labelledby="t-hum" class="panel" style="border:none;padding:0" hidden>
+        <div class="row">
+          <label class="meta" for="mode">Mode</label>
+          <select id="mode">
+            <option value="flagged">Rewrite flagged sentences only</option>
+            <option value="natural">Natural rewrite of the whole draft</option>
+            <option value="voice">Rewrite in my own voice</option>
+            <option value="light">Light polish, keep most wording</option>
+          </select>
+          <label class="meta" for="register">Register</label>
+          <select id="register">
+            <option value="academic">Academic</option>
+            <option value="professional">Professional</option>
+            <option value="casual">Casual</option>
+          </select>
+        </div>
+        <div id="voiceBox" hidden style="display:grid;gap:6px">
+          <label class="label" for="voice">A sample of your own writing (200+ words)</label>
+          <textarea id="voice" style="min-height:110px" placeholder="Paste something you wrote yourself. Its sentence rhythm, vocabulary and punctuation are matched; its content is not reused."></textarea>
+        </div>
+        <div class="row">
+          <button class="primary" id="rewriteBtn" disabled>Rewrite</button>
+          <button id="stopBtn" hidden>Stop</button>
+          <span class="meta" id="rwState" aria-live="polite">Scan the draft first</span>
+        </div>
+        <div class="prog" id="rwProg" hidden><i></i></div>
+        <svg class="rchart" id="roundChart" viewBox="0 0 320 112" role="img" aria-label="AI signal after each round; the dashed line marks 20%" hidden></svg>
+        <ol class="meta rounds" id="rounds" aria-label="Score after each round"></ol>
+        <div class="row spread">
+          <div class="seg" role="group" aria-label="Result view">
+            <button id="vResult" aria-pressed="true">Result</button>
+            <button id="vCompare" aria-pressed="false" disabled>Compare</button>
+          </div>
+          <span class="meta" id="diffSum"></span>
+        </div>
+        <textarea id="rwOut" class="out" readonly aria-label="Rewritten text"></textarea>
+        <div class="diff" id="diff" hidden>
+          <div><span class="label">Original</span><div class="reader" id="diffBefore"></div></div>
+          <div><span class="label">Rewrite</span><div class="reader" id="diffAfter"></div></div>
+        </div>
+        <span class="meta" id="rwJudge"></span>
+        <div class="compare" id="cmp" hidden>
+          <div><div class="k">AI signal</div><div class="v" id="cmpAi">--</div></div>
+          <div><div class="k">Similarity</div><div class="v" id="cmpSim">--</div></div>
+          <div><div class="k">Sentence variation</div><div class="v" id="cmpCv">--</div></div>
+        </div>
+        <ul class="checks" id="checks"></ul>
+        <details id="fixBox" hidden>
+          <summary class="meta" id="fixSum">Finishing-pass changes</summary>
+          <p class="meta">Untick a change to undo it. The text and scores update straight away.</p>
+          <div id="fixes" class="fixes"></div>
+        </details>
+        <div class="row">
+          <button id="useBtn" disabled>Use as new draft</button>
+          <button id="copyBtn" disabled>Copy</button>
+        </div>
+        <details class="how"><summary>How the rewrite works</summary><p>A first rewrite with concrete rhythm and wording targets, then up to 3 rounds in which every sentence that still scores high gets 3 alternative versions and the lowest-scoring one is kept, then a finishing pass that swaps stock words, drops filler openers and splits run-on sentences. The best version seen is kept, so the result never scores higher than your original. Numbers, citations and quotations are checked at every step. An AI expert-reader check then rates the result independently. This lowers the score on this page; Turnitin and Pangram train on rewriting-tool output, so no rewriter can promise to pass them. "Rewrite in my own voice" works best. Disclose AI assistance where your institution or client requires it.</p></details>
+      </div>
+    </section>
+  </div>
+</div>
+
+
+<dialog id="settingsDlg" aria-labelledby="setTitle">
+  <form method="dialog" class="dlg">
+    <h2 id="setTitle">AI settings</h2>
+    <p class="note">Scoring and similarity run entirely in your browser and need no key. The rewrite and the AI second opinion call the provider you set here, straight from your browser. Your key is never sent anywhere else.</p>
+    <label class="label" for="setProvider">Provider</label>
+    <select id="setProvider"></select>
+    <label class="label" for="setKey">API key</label>
+    <input type="password" id="setKey" autocomplete="off" spellcheck="false" placeholder="Leave empty for a local server such as Ollama">
+    <label class="label" for="setModel">Model</label>
+    <input type="text" id="setModel" spellcheck="false">
+    <label class="label" for="setBase">Base URL (optional)</label>
+    <input type="url" id="setBase" spellcheck="false">
+    <label class="opts"><input type="checkbox" id="setRemember"> Remember on this device (otherwise cleared when you close the tab)</label>
+    <div class="row">
+      <button class="primary" value="save" id="setSave">Save</button>
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button class="ghost" value="clear" id="setClear">Forget key</button>
+    </div>
+  </form>
+</dialog>
+<script src="llm.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
+const sigmoid = z => 1/(1+Math.exp(-z));
+
+/* ---------- Example content (invented for the demo) ---------- */
+const EX_DRAFT = "Urban heat islands are a pivotal challenge in today's fast-paced world. Moreover, it is important to note that dense surfaces such as asphalt and concrete absorb solar radiation during the day and release it slowly at night. Cities can be several degrees warmer than surrounding rural areas. Furthermore, this phenomenon underscores the intricate interplay between urban design and climate. Street trees offer a robust, comprehensive and transformative solution. Shade from trees and the water they release both cool the surfaces beneath them.\n\nIn conclusion, by leveraging green infrastructure, cities can foster resilience and elevate the well-being of their residents.";
+const EX_SRC = {title:"Example source: city climate note", text:"Urban heat islands form when dense surfaces such as asphalt and concrete absorb solar radiation during the day and release it slowly at night. Cities can be several degrees warmer than surrounding rural areas, and the gap is often largest after sunset. Street trees reduce surface temperatures through shade and evapotranspiration, while reflective roofing lowers the heat a building absorbs."};
+
+/* ---------- Text utilities ---------- */
+function sentences(text){
+  const out=[]; const re=/[^.!?\n]+(?:[.!?]+["”’)\]]*|(?=\n)|$)/g; let m;
+  while((m=re.exec(text))){ if(!m[0]) {re.lastIndex++; continue;}
+    const raw=m[0]; const lead=raw.length-raw.trimStart().length; const s=raw.trim();
+    if(s) out.push({start:m.index+lead,end:m.index+lead+s.length,text:s});
+  }
+  return out;
+}
+const WORD=/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g;
+function words(text){ const out=[]; let m; WORD.lastIndex=0; while((m=WORD.exec(text))) out.push({w:m[0].toLowerCase().replace(/’/g,"'"),start:m.index,end:m.index+m[0].length}); return out; }
+const countWords = t => (t.match(WORD)||[]).length;
+
+/* ---------- AI-style lexicon (Kobak et al. 2025 excess vocabulary; Russell et al. 2025 expert cues) ---------- */
+const AI_WORDS = new Set(("delve delves delving delved tapestry testament intricate intricacies meticulous meticulously pivotal crucial crucially notably showcase showcasing showcases underscore underscores underscoring underscored realm landscape multifaceted nuanced comprehensive robust seamless seamlessly leverage leveraging leverages harness harnessing foster fostering fosters bolster bolstering embark navigate navigating navigates unwavering paramount profound vibrant enhance enhancing elevate elevating endeavor endeavour utilize utilizing utilization facilitate facilitating commendable invaluable noteworthy groundbreaking transformative interplay holistic synergy encompass encompassing garner garnered resonate resonates intriguing captivating ever-evolving plethora myriad streamline streamlining empower empowering bustling nestled boasts unveil unveiling unlock unlocking reimagine elucidate illuminate realms beacon cornerstone spearhead commence").split(' '));
+const AI_PHRASES = ["it is important to note","it's important to note","it is worth noting","worth noting that","plays a crucial role","plays a pivotal role","plays a vital role","in today's","fast-paced","ever-changing","in the realm of","a testament to","serves as a","stands as a","in conclusion","in summary","when it comes to","navigate the complexities","rich tapestry","shed light on","sheds light on","pave the way","paves the way","in essence","it can be argued","dive into","delve into","embark on","a myriad of","a plethora of","it is essential to","it is crucial to","this highlights","this underscores","by doing so","not only","as well as","in order to","a wide range of","key role","overall,","ultimately,"];
+const TRANSITIONS = new Set("moreover furthermore additionally however overall ultimately consequently therefore thus importantly notably firstly secondly thirdly lastly finally similarly conversely hence nonetheless nevertheless".split(' '));
+const TRANS2 = ["in addition","in conclusion","in summary","as a result","on the other hand","to summarize","in essence"];
+
+function sentFeatures(s){
+  const lw = s.text.toLowerCase().replace(/’/g,"'");
+  const ws = words(s.text).map(x=>x.w);
+  const n = ws.length;
+  let ai=0; ws.forEach(w=>{ if(AI_WORDS.has(w)) ai++; });
+  let ph=0; AI_PHRASES.forEach(p=>{ if(lw.includes(p)) ph++; });
+  const first=(ws[0]||''); const opener = TRANSITIONS.has(first) || TRANS2.some(t=>lw.startsWith(t));
+  const contr = (lw.match(/\b\w+'(s|t|re|ve|ll|d|m)\b/g)||[]).filter(c=>!/'s$/.test(c)||/\b(it|that|there|what|here|he|she|let)'s\b/.test(c)).length;
+  const triad = (s.text.match(/\b[\w-]+,\s+[\w-]+,?\s+(and|or)\s+[\w-]+/g)||[]).length;
+  const dash = (s.text.match(/—|–| - /g)||[]).length;
+  const chars = ws.reduce((a,w)=>a+w.length,0);
+  return {n, ai, ph, opener, contr, triad, dash, chars};
+}
+function cv(arr){ if(arr.length<2) return null; const m=arr.reduce((a,b)=>a+b,0)/arr.length; if(!m) return null; const v=arr.reduce((a,b)=>a+(b-m)**2,0)/arr.length; return Math.sqrt(v)/m; }
+
+/* Window score: logistic over pooled features (weights hand-set from the literature's reported signals).
+   Word length is genre-dependent, so it counts less (and from a higher baseline) for academic register. */
+let scoreReg='academic';
+function windowProb(F){
+  const n = F.reduce((a,f)=>a+f.n,0)||1;
+  const aiRate = 100*F.reduce((a,f)=>a+f.ai,0)/n;          // stock words per 100 words
+  const ph = F.reduce((a,f)=>a+f.ph,0)/F.length;            // template phrases per sentence
+  const op = F.filter(f=>f.opener).length/F.length;         // share opening with a transition
+  const lens = F.map(f=>f.n); const c = cv(lens);
+  const burstLow = c==null?0.5:clamp((0.55-c)/0.4,0,1);   // low sentence-length variation
+  const contr = 100*F.reduce((a,f)=>a+f.contr,0)/n;
+  const avgLen = F.reduce((a,f)=>a+f.chars,0)/n;
+  const triad = F.reduce((a,f)=>a+f.triad,0);
+  const dash = F.reduce((a,f)=>a+f.dash,0);
+  let z = -2.3 + 0.55*clamp(aiRate,0,8) + 1.1*clamp(ph,0,2) + 1.6*op + 1.7*burstLow
+        - 0.45*clamp(contr,0,4) + (scoreReg==='academic' ? 0.6*clamp(avgLen-5.0,0,1.5) : 0.9*clamp(avgLen-4.7,0,1.5))
+        + 0.35*clamp(triad,0,3) + 0.3*clamp(dash,0,3);
+  return sigmoid(z);
+}
+
+function analyzeAI(text){
+  const S = sentences(text).map(s=>({...s, f:sentFeatures(s)}));
+  const Q = S.filter(s=>s.f.n>=5);                          // qualifying prose
+  const W = 2;
+  const sums = new Array(S.length).fill(0), cnt = new Array(S.length).fill(0);
+  const qIdx = S.map((s,i)=>s.f.n>=5?i:-1).filter(i=>i>=0);
+  qIdx.forEach((i,k)=>{
+    const lo=Math.max(0,k-W), hi=Math.min(qIdx.length-1,k+W);
+    const win = qIdx.slice(lo,hi+1).map(j=>S[j].f);
+    const p = windowProb(win);
+    for(let t=lo;t<=hi;t++){ sums[qIdx[t]]+=p; cnt[qIdx[t]]++; }
+  });
+  S.forEach((s,i)=>{ s.p = cnt[i]? sums[i]/cnt[i] : null; });
+  const total = Q.reduce((a,s)=>a+s.f.n,0);
+  const flagged = Q.filter(s=>s.p>=0.5).reduce((a,s)=>a+s.f.n,0);
+  const pct = total? Math.round(100*flagged/total) : 0;
+  // document indicators
+  const allW = words(text).map(x=>x.w);
+  const docCv = cv(Q.map(s=>s.f.n));
+  const aiPerK = allW.length? 1000*Q.reduce((a,s)=>a+s.f.ai,0)/allW.length : 0;
+  const phrases = Q.reduce((a,s)=>a+s.f.ph,0);
+  const openers = Q.length? Q.filter(s=>s.f.opener).length/Q.length : 0;
+  const contrK = allW.length? 1000*Q.reduce((a,s)=>a+s.f.contr,0)/allW.length : 0;
+  const mattr = (()=>{ const w=50; if(allW.length<w) return allW.length? new Set(allW).size/allW.length : 0; let s=0,c=0; for(let i=0;i+w<=allW.length;i+=5){ s+=new Set(allW.slice(i,i+w)).size/w; c++; } return s/c; })();
+  const found = new Set(); allW.forEach(w=>{ if(AI_WORDS.has(w)) found.add(w); });
+  const lowerT = text.toLowerCase(); const foundP = AI_PHRASES.filter(p=>lowerT.includes(p));
+  return {S, pct, total, words: allW.length, docCv, aiPerK, phrases, openers, contrK, mattr, found:[...found], foundP};
+}
+
+/* ---------- Similarity (n-gram seed + extend, winnowing, cosine paraphrase) ---------- */
+const STOP = new Set("the a an and or but of to in on at for with by from as is are was were be been it its this that these those which who whom than then so such can could may might will would should into about over under after before between through during their there they them we our you your he she his her not no".split(' '));
+function hash(str){ let h=2166136261>>>0; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h; }
+function winnow(ws,k=5,w=4){
+  const hs=[]; for(let i=0;i+k<=ws.length;i++) hs.push(hash(ws.slice(i,i+k).join(' ')));
+  const fp=new Set(); if(hs.length<=w){ hs.forEach(h=>fp.add(h)); return fp; }
+  for(let i=0;i+w<=hs.length;i++){ let m=hs[i]; for(let j=1;j<w;j++) if(hs[i+j]<=m) m=hs[i+j]; fp.add(m); }
+  return fp;
+}
+function quoteMask(text){ const mask=new Uint8Array(text.length); const re=/"[^"\n]{3,}"|“[^”\n]{3,}”/g; let m; while((m=re.exec(text))) mask.fill(1,m.index,m.index+m[0].length); return mask; }
+function bag(t){ const m=new Map(); words(t).forEach(({w})=>{ if(!STOP.has(w)&&w.length>2) m.set(w,(m.get(w)||0)+1); }); return m; }
+function cosine(a,b){ let d=0,na=0,nb=0; a.forEach((v,k)=>{ na+=v*v; if(b.has(k)) d+=v*b.get(k); }); b.forEach(v=>nb+=v*v); return (na&&nb)? d/Math.sqrt(na*nb):0; }
+
+function analyzeSim(text, srcs, minMatch, exQuotes){
+  const W = words(text); const mask = exQuotes? quoteMask(text): null;
+  const counted = W.map(t=>!(mask && mask[t.start]));
+  const nCounted = counted.filter(Boolean).length;
+  const owner = new Array(W.length).fill(-1);
+  const per = srcs.map(()=>({words:0, runs:[]}));
+  const K=4;
+  srcs.forEach((src,si)=>{
+    const SW = words(src.text).map(x=>x.w); if(SW.length<K) return;
+    const idx=new Map(); for(let i=0;i+K<=SW.length;i++){ const g=SW.slice(i,i+K).join(' '); (idx.get(g)||idx.set(g,[]).get(g)).push(i); }
+    let i=0;
+    while(i+K<=W.length){
+      const g=W.slice(i,i+K).map(x=>x.w).join(' '); const hits=idx.get(g); let best=0;
+      if(hits) for(const p of hits){ let L=0; while(i+L<W.length && p+L<SW.length && W[i+L].w===SW[p+L]) L++; if(L>best) best=L; }
+      if(best>=minMatch){ let c=0; for(let t=i;t<i+best;t++){ if(owner[t]===-1 && counted[t]){ owner[t]=si; c++; } } per[si].words+=c; per[si].runs.push({a:i,b:i+best}); i+=best; } else i++;
+    }
+    const fpA=winnow(W.map(x=>x.w)), fpB=winnow(SW); let inter=0; fpA.forEach(h=>{ if(fpB.has(h)) inter++; });
+    per[si].fp = fpA.size? inter/fpA.size : 0;
+  });
+  const matched = owner.filter((o,i)=>o>=0 && counted[i]).length;
+  const pct = nCounted? Math.round(100*matched/nCounted) : 0;
+  // paraphrase suspicion
+  const S = sentences(text); const para=[];
+  const srcSents = srcs.map(s=>sentences(s.text).map(x=>({t:x.text,b:bag(x.text)})));
+  S.forEach(s=>{
+    const sw = W.filter(w=>w.start>=s.start && w.end<=s.end); if(sw.length<6) return;
+    const verb = sw.filter(w=>owner[W.indexOf(w)]>=0).length/sw.length; if(verb>0.5) return;
+    const b=bag(s.text); let best=0, who=-1, ref='';
+    srcSents.forEach((list,si)=>list.forEach(x=>{ const c=cosine(b,x.b); if(c>best){best=c;who=si;ref=x.t;} }));
+    if(best>=0.5) para.push({start:s.start,end:s.end,src:who,score:best,ref});
+  });
+  return {W, owner, per, pct, nCounted, para};
+}
+
+/* ---------- State & rendering ---------- */
+let lastAI=null, lastSim=null, judge=null, sample=null;
+const SRC_COLORS=['var(--s1)','var(--s2)','var(--s3)','var(--s4)'];
+let sources=[];
+
+function bandAI(p){ if(p===0) return ['No AI-style text found','p-good']; if(p<20) return ['Low, unreliable range','p-good']; if(p<50) return ['Mixed signals','p-warn']; return ['Strong AI-style signal','p-bad']; }
+function bandSim(p){ if(p===0) return ['No matches','p-good']; if(p<25) return ['1 to 24%','p-good']; if(p<50) return ['25 to 49%','p-warn']; if(p<75) return ['50 to 74%','p-bad']; return ['75 to 100%','p-bad']; }
+
+function combined(){ if(!lastAI) return null; if(!judge) return lastAI.pct; return Math.round(0.5*lastAI.pct + 0.5*judge.overall); }
+
+function aiSignalRows(r){
+  const cvv = r.docCv==null?'n/a':r.docCv.toFixed(2);
+  return [
+    ['Sentence-length variation', cvv, r.docCv!=null && r.docCv<0.4, 'Coefficient of variation of sentence lengths. Human prose usually mixes short and long sentences (above about 0.45); even rhythm is the "low burstiness" GPTZero popularised.'],
+    ['Stock AI vocabulary', r.aiPerK.toFixed(1)+' per 1,000', r.aiPerK>8, r.found.length? 'Found: '+r.found.slice(0,12).join(', ') : 'Words such as delve, pivotal, underscore, whose frequency jumped after 2023 (Kobak et al., 2025).'],
+    ['Template phrases', String(r.phrases), r.phrases>=2, r.foundP.length? 'Found: '+r.foundP.slice(0,8).join('; ') : 'Set phrases like "it is important to note" that expert readers cite as cues (Russell et al., 2025).'],
+    ['Sentences opening with a transition', Math.round(100*r.openers)+'%', r.openers>0.25, 'Moreover, Furthermore, Additionally at the start of many sentences.'],
+    ['Contractions', r.contrK.toFixed(1)+' per 1,000', false, 'Model prose rarely contracts. Formal human writing doesn\'t either, so this signal is weighted lightly.'],
+    ['Lexical diversity (MATTR-50)', r.mattr.toFixed(2), false, 'Moving-average type-token ratio. Shown for context; it varies more by genre than by author.']
+  ];
+}
+let aiSegs=[], simSegs=[], simMarks=[];
+function renderAI(){
+  const r=lastAI; const text=$('draft').value;
+  const shown = combined();
+  const label = (shown>0 && shown<20)? '*%' : shown+'%';
+  $('aiPct').textContent = label;
+  const [b,cls]=bandAI(shown); $('aiBand').textContent=b; $('aiBand').className='pill '+cls;
+  $('aiSub').textContent = judge? 'blend of style signals and the AI reader' : `${r.total} prose words scored`;
+  setGauge('aiGauge', shown, cls.slice(2)); setTab('Ai', label, b, cls.slice(2));
+  closeInspect('aiInspect'); aiSegs=[];
+  let html='', pos=0;
+  r.S.forEach((s,i)=>{
+    if(s.start>pos){ html+=esc(text.slice(pos,s.start)); aiSegs.push({t:text.slice(pos,s.start),lv:0}); }
+    let p=s.p; if(judge && p!=null && judge.sent[i]!=null) p=0.5*p+0.5*judge.sent[i];
+    const c = p==null? '' : p>=0.5? 'ai-3' : p>=0.35? 'ai-2' : '';
+    const body=text.slice(s.start,s.end);
+    html+= c? `<mark class="${c}" data-s="${i}" data-p="${Math.round(p*100)}" tabindex="0" title="${Math.round(p*100)}% AI-style. Select to see why.">${esc(body)}</mark>` : esc(body);
+    aiSegs.push({t:body, lv: c==='ai-3'?3 : c==='ai-2'?2 : 0});
+    pos=s.end;
+  });
+  if(pos<text.length){ html+=esc(text.slice(pos)); aiSegs.push({t:text.slice(pos),lv:0}); }
+  $('aiReader').innerHTML = html || '<span class="meta">Nothing to show yet.</span>';
+  $('signals').innerHTML = aiSignalRows(r).map(([name,val,flag,why])=>`<div class="sig"><b>${name} ${flag?'<span class="pill p-warn">AI-like</span>':''}</b><span class="v">${val}</span><small>${why}</small></div>`).join('');
+}
+
+function renderSim(){
+  const r=lastSim; const text=$('draft').value;
+  $('simPct').textContent = r.pct+'%';
+  const [b,cls]=bandSim(r.pct); $('simBand').textContent=b; $('simBand').className='pill '+cls;
+  $('simSub').textContent = `${r.nCounted} words checked against ${sources.filter(s=>s.text.trim()).length} source(s)`;
+  setGauge('simGauge', r.pct, cls.slice(2)); setTab('Sim', r.pct+'%', b, cls.slice(2));
+  closeInspect('simInspect'); simSegs=[]; simMarks=[];
+  // build char-level spans
+  const marks=[]; let i=0;
+  while(i<r.W.length){ if(r.owner[i]<0){i++;continue;} const o=r.owner[i]; let j=i; while(j+1<r.W.length && r.owner[j+1]===o) j++; marks.push({start:r.W[i].start,end:r.W[j].end,src:o,kind:'m'}); i=j+1; }
+  r.para.forEach(p=>marks.push({...p,kind:'p'}));
+  marks.sort((a,b)=>a.start-b.start);
+  let html='', pos=0;
+  marks.forEach(m=>{ if(m.start<pos) return;
+    if(m.start>pos){ html+=esc(text.slice(pos,m.start)); simSegs.push({t:text.slice(pos,m.start),src:-1,para:false}); }
+    const raw=text.slice(m.start,m.end), body=esc(raw), k=simMarks.length; simMarks.push(m);
+    const title=sources[m.src]? sources[m.src].title : '';
+    html+= m.kind==='m'? `<mark style="background:${SRC_COLORS[m.src%4]}" data-m="${k}" tabindex="0" title="${esc(title)}. Select to see the source.">${body}</mark>` : `<span class="para" data-m="${k}" tabindex="0" title="Possible paraphrase of ${esc(title)} (cosine ${m.score.toFixed(2)})">${body}</span>`;
+    simSegs.push({t:raw,src:m.src,para:m.kind==='p'});
+    pos=m.end; });
+  if(pos<text.length){ html+=esc(text.slice(pos)); simSegs.push({t:text.slice(pos),src:-1,para:false}); }
+  $('simReader').innerHTML=html||'<span class="meta">Nothing to show yet.</span>';
+  $('simLegend').innerHTML = sources.map((s,k)=>`<span><span class="swatch" style="background:${SRC_COLORS[k%4]}"></span>${esc(s.title||'Source '+(k+1))}</span>`).join('') + (r.para.length?'<span><span class="para">wavy underline</span> possible paraphrase</span>':'') + (simMarks.length?'<span>Select a highlight to see the source.</span>':'');
+  let rows='<tr><th>Source</th><th>Matched</th><th>Share</th><th>Fingerprint overlap</th><th></th></tr>';
+  sources.forEach((s,k)=>{ const p=r.per[k]; if(!s.text.trim()) return;
+    rows+=`<tr><td><span class="swatch" style="background:${SRC_COLORS[k%4]}"></span>${esc(s.title||'Source '+(k+1))}</td><td class="n">${p.words} words</td><td class="n">${r.nCounted?Math.round(100*p.words/r.nCounted):0}%</td><td class="n">${Math.round(100*(p.fp||0))}%</td><td>${p.runs.length?`<button class="ghost" data-cite="${k}">Quote and cite</button>`:''}</td></tr>`; });
+  r.para.forEach(p=>{ rows+=`<tr><td colspan="5" class="meta">Possible paraphrase (cosine ${p.score.toFixed(2)}): “${esc(text.slice(p.start,p.end).slice(0,90))}…” resembles ${esc(sources[p.src].title)}. Cite it.</td></tr>`; });
+  $('simTable').innerHTML=rows;
+}
+
+function scan(){
+  const text=$('draft').value; $('wc').textContent=countWords(text)+' words';
+  lastText=text;
+  judge=null; $('judgeState').textContent='';
+  lastAI=analyzeAI(text); renderAI();
+  lastSim=analyzeSim(text, sources, +$('minMatch').value||8, $('exQuotes').checked); renderSim();
+  $('rewriteBtn').disabled = !sample || !text.trim(); $('rwState').textContent = sample? (text.trim()? 'Ready' : 'Add a draft first') : 'Rewriting needs an AI provider. Open AI settings to add one';
+  if(sample) $('judgeBtn').hidden=false;
+  if(countWords(text)<150) $('aiSub').textContent += ' · under 150 words, treat as rough';
+}
+
+/* ---------- Sources UI ---------- */
+function renderSources(){
+  $('sources').innerHTML = sources.map((s,k)=>`<div class="src"><div class="row spread"><span><span class="swatch" style="background:${SRC_COLORS[k%4]}"></span></span><button class="ghost" data-rm="${k}" aria-label="Remove source ${k+1}">Remove</button></div><input id="srcT${k}" value="${esc(s.title)}" aria-label="Source title"><textarea id="srcB${k}" aria-label="Source text" placeholder="Paste the source text">${esc(s.text)}</textarea></div>`).join('');
+  sources.forEach((s,k)=>{ $('srcT'+k).oninput=e=>{s.title=e.target.value}; $('srcB'+k).oninput=e=>{s.text=e.target.value}; $('srcB'+k).onchange=scan; });
+}
+$('sources').addEventListener('click',e=>{ const k=e.target.dataset.rm; if(k!=null){ sources.splice(+k,1); renderSources(); scan(); }});
+$('addSrc').onclick=()=>{ if(sources.length>=8) return; sources.push({title:'Source '+(sources.length+1),text:''}); renderSources(); };
+$('simTable').addEventListener('click',e=>{ const k=e.target.dataset.cite; if(k==null) return;
+  const r=lastSim, text=$('draft').value; const runs=r.per[+k].runs.slice().sort((a,b)=>b.a-a.a);
+  let t=text; const tag=` (${sources[+k].title||'Source '+(+k+1)})`;
+  runs.forEach(run=>{ const s=r.W[run.a].start, en=r.W[run.b-1].end; t=t.slice(0,s)+'“'+t.slice(s,en)+'”'+tag+t.slice(en); });
+  $('draft').value=t; scan(); });
+$('minMatch').onchange=scan; $('exQuotes').onchange=scan;
+
+/* ---------- Tabs ---------- */
+const TABS=['ai','sim','hum'];
+TABS.forEach(k=>$('t-'+k).onclick=()=>{ TABS.forEach(j=>{ $('t-'+j).setAttribute('aria-selected',j===k); $('t-'+j).tabIndex = j===k?0:-1; $('v-'+j).hidden=j!==k; }); });
+$('t-ai').parentElement.addEventListener('keydown',e=>{ const i=TABS.findIndex(k=>$('t-'+k)===document.activeElement); if(i<0) return;
+  const n = e.key==='ArrowRight'? (i+1)%3 : e.key==='ArrowLeft'? (i+2)%3 : e.key==='Home'? 0 : e.key==='End'? 2 : -1; if(n<0) return;
+  e.preventDefault(); $('t-'+TABS[n]).focus(); $('t-'+TABS[n]).click(); });
+
+/* ---------- Draft controls ---------- */
+function loadExample(){ $('draft').value=EX_DRAFT; sources=[{...EX_SRC}]; renderSources(); $('exampleNote').hidden=false; scan(); }
+$('exampleBtn').onclick=loadExample;
+$('clearBtn').onclick=()=>{ $('draft').value=''; $('exampleNote').hidden=true; scan(); };
+$('scanBtn').onclick=scan;
+$('draft').addEventListener('input',()=>{ $('wc').textContent=countWords($('draft').value)+' words'; $('exampleNote').hidden=true; });
+$('mode').onchange=()=>{ $('voiceBox').hidden=$('mode').value!=='voice'; };
+$('register').onchange=()=>{ scoreReg=$('register').value; scan(); };
+
+/* ---------- Claude: second opinion + rewrite ---------- */
+function judgePrompt(S){
+  const numbered=S.map((s,i)=>`[${i}] ${s.text}`).join('\n').slice(0,14000);
+  return `You are an expert annotator who uses LLMs daily for writing and is skilled at spotting AI-generated prose (lexical tells, formulaic structure, generic claims, uniform rhythm, lack of specific or personal detail). Judge each numbered sentence in context. Be calibrated: formal or non-native human writing is not evidence of AI on its own.\n\nReply with only JSON: {"overall": <0-100 percent of the text likely AI-generated>, "sentences": [<probability 0-1 for each sentence, in order, ${S.length} numbers>], "cues": [<up to 4 short cues you relied on>]}\n\nText:\n${numbered}`;
+}
+function errCopy(e){ return ({not_granted:'AI access was not allowed for this page.',auth:'The API key was rejected. Check it in AI settings.',network:'Could not reach the AI provider. Check AI settings and your connection.',rate_limited:'Too many requests. Try again in a minute.',session_expired:'Sign in again to use the AI provider.',prompt_too_large:'The draft is too long. Try a shorter section.',refused:'The model declined this text.',invalid_json:'The answer could not be read. Try again.'})[e&&e.code] || 'Something went wrong. Try again.'; }
+
+$('judgeBtn').onclick=async()=>{
+  const S=lastAI.S; if(!S.length) return;
+  $('judgeBtn').disabled=true; $('judgeState').textContent='Thinking…';
+  const prompt = judgePrompt(S);
+  try{
+    const r = await sample.json(prompt,{modelTier:'default'});
+    const arr = Array.isArray(r.sentences)? r.sentences.map(x=>clamp(+x||0,0,1)) : [];
+    judge={overall:clamp(+r.overall||0,0,100), sent:arr};
+    renderAI();
+    $('judgeState').textContent = 'AI reader: '+Math.round(judge.overall)+'%'+(Array.isArray(r.cues)&&r.cues.length? ' · '+r.cues.slice(0,4).join('; ') : '');
+  }catch(e){ $('judgeState').textContent=errCopy(e); if(e&&e.code==='not_granted'){ $('judgeBtn').hidden=true; } }
+  finally{ $('judgeBtn').disabled=false; }
+};
+
+let ctl=null, rewritten='';
+function protectedBits(t){
+  const nums = t.match(/\b\d[\d.,%]*\b/g)||[];
+  const cites = t.match(/\([A-Z][A-Za-z\-]+(?: et al\.)?(?:,| and [A-Z][a-z]+,)? \d{4}[a-z]?\)|\[\d+(?:[,–-]\d+)*\]/g)||[];
+  const quotes = t.match(/“[^”]+”|"[^"]+"/g)||[];
+  return {nums:[...new Set(nums)], cites:[...new Set(cites)], quotes:[...new Set(quotes)]};
+}
+
+/* Objective the loop minimises: share of flagged words plus the word-weighted mean sentence probability
+   (the second term gives a gradient when the flagged share does not move). */
+function objective(r){
+  const Q=r.S.filter(s=>s.f.n>=5); const tw=Q.reduce((a,s)=>a+s.f.n,0)||1;
+  const mp=Q.reduce((a,s)=>a+(s.p||0)*s.f.n,0)/tw;
+  return 0.6*r.pct + 40*mp;
+}
+const cleanOut = t => t.replace(/[⟦⟧]/g,'').replace(/\s*—\s*/g,', ').replace(/\s–\s/g,', ').replace(/,\s*,/g,',').trim();
+function keepsFacts(orig, cand){ const P=protectedBits(orig); return [...P.nums,...P.cites,...P.quotes].every(x=>cand.includes(x)); }
+function validOpt(orig, opt){
+  if(typeof opt!=='string') return false; const o=opt.trim();
+  if(o.length<3 || o.length>orig.length*2.5+80) return false;
+  return keepsFacts(orig, o);
+}
+
+function voiceStats(sampleText){
+  const r=analyzeAI(sampleText); const Q=r.S.filter(s=>s.f.n>=3);
+  const n=Q.reduce((a,s)=>a+s.f.n,0)||1;
+  return { sentLen:(n/(Q.length||1)).toFixed(1), cv:r.docCv==null?'n/a':r.docCv.toFixed(2), contr:r.contrK.toFixed(1),
+           wordLen:(Q.reduce((a,s)=>a+s.f.chars,0)/n).toFixed(1) };
+}
+
+function rulesFor(reg, vs, forJson){
+  const avoid=[...AI_WORDS].join(', ');
+  const regLine = reg==='academic'
+    ? 'Register: academic. Precise in content, plain in wording. Keep "we" or "I" if the original uses them. No contractions.'
+    : reg==='professional'
+      ? 'Register: professional and direct. Use contractions where natural (it\'s, don\'t, isn\'t), about one per paragraph.'
+      : 'Register: conversational. Use contractions freely; a short question or a one-word sentence is fine.';
+  return `Rules:
+- Keep every claim, number, name, date, technical term, quotation and citation exactly as given. Do not add facts, examples, statistics or sources.
+- Rhythm: every paragraph needs at least one short sentence (under 8 words) and at least one long one (over 25 words). Never write three sentences of similar length in a row.
+- Words: prefer short, common words; aim for an average under 5 letters per word. Use everyday verbs (use, show, help, cut, build, keep) instead of Latinate ones (utilize, demonstrate, facilitate, illustrate, represent).
+- Openings: start most sentences with the subject or a concrete noun. Never start a sentence with Moreover, Furthermore, Additionally, Consequently, Overall, Ultimately, Notably, In addition, In conclusion or In summary.
+- Never use these words: ${avoid}.
+- Never use phrases like "it is important to note", "plays a crucial role", "in today's", "serves as", "a testament to", "in order to", "a wide range of".
+- No lists of exactly three. No closing sentence that restates the paragraph.
+- ${regLine}${vs?`
+- Match this writer's measured style: average sentence length ${vs.sentLen} words, sentence-length variation ${vs.cv}, average word length ${vs.wordLen} letters, ${vs.contr} contractions per 1,000 words.`:''}
+- Never use em-dashes or en-dashes; use commas, full stops or parentheses.${forJson?'':`
+- Output only the rewritten text with the same paragraph breaks. No preamble, no notes.`}`;
+}
+
+async function askAlternatives(text, r, targets, rules, voiceSample, signal){
+  const ctx = r.S.map((s,i)=>`[${i}] ${s.text}`).join('\n').slice(0,12000);
+  const list = targets.map(t=>t.i).join(', ');
+  const prompt = `A writer is revising sentences that read as machine-written. Below is the text with numbered sentences. For each of sentences ${list}, write 3 alternative versions that say exactly the same thing and fit the sentences around them.
+Make the 3 versions clearly different from each other:
+1. short and direct: under 12 words if the content allows, or split into two short sentences;
+2. longer, 25 to 35 words, one subordinate clause, starting with the subject;
+3. restructured: change the order of the ideas or the grammatical subject, using plain everyday words.
+
+${rules}
+${voiceSample?`\nWriting sample of the author (match its style, never its content):\n${voiceSample.slice(0,3000)}\n`:''}
+Reply with only JSON: {"items":[{"i":<sentence number>,"options":["...","...","..."]}]}
+
+Text:
+${ctx}`;
+  const res = await sample.json(prompt,{signal, cache:false});
+  const map=new Map();
+  (Array.isArray(res&&res.items)?res.items:[]).forEach(it=>{ const i=+it.i; if(Number.isInteger(i) && Array.isArray(it.options)) map.set(i, it.options.map(o=>cleanOut(String(o)))); });
+  return map;
+}
+
+/* ---------- Finishing pass: deterministic edits, each kept only if it does not raise the score ---------- */
+const SWAP={delve:'look',delves:'looks',delving:'looking',delved:'looked',pivotal:'key',crucial:'key',paramount:'vital',
+  utilize:'use',utilizes:'uses',utilizing:'using',utilized:'used',utilization:'use',leverage:'use',leverages:'uses',leveraging:'using',leveraged:'used',
+  facilitate:'help',facilitates:'helps',facilitating:'helping',facilitated:'helped',foster:'build',fosters:'builds',fostering:'building',fostered:'built',
+  bolster:'support',bolsters:'supports',bolstering:'supporting',underscore:'show',underscores:'shows',underscoring:'showing',underscored:'showed',
+  showcase:'show',showcases:'shows',showcasing:'showing',robust:'strong',seamless:'smooth',seamlessly:'smoothly',comprehensive:'thorough',
+  myriad:'many',intricate:'complex',intricacies:'details',multifaceted:'complex',meticulous:'careful',meticulously:'carefully',
+  enhance:'improve',enhances:'improves',enhancing:'improving',enhanced:'improved',elevate:'raise',elevates:'raises',elevating:'raising',
+  endeavor:'effort',endeavour:'effort',commence:'start',encompass:'cover',encompasses:'covers',encompassing:'covering',garner:'gain',garnered:'gained',
+  profound:'deep',invaluable:'very useful',noteworthy:'notable',groundbreaking:'new',transformative:'major',holistic:'whole',streamline:'simplify',
+  streamlining:'simplifying',empower:'enable',empowering:'enabling',unwavering:'steady',commendable:'good',interplay:'link',tapestry:'mix',
+  realm:'area',realms:'areas',testament:'sign',cornerstone:'basis',spearhead:'lead',elucidate:'explain',illuminate:'show',plethora:'lot'};
+const PHRASES=[
+  [/\bit is (?:important|worth|crucial|essential) to (?:note|mention|highlight) that\s+/gi, ''],
+  [/\bit is worth noting that\s+/gi, ''],
+  [/\bin today's (?:fast-paced|ever-changing|modern|rapidly changing) world\b/gi, 'today'],
+  [/\b(?:a myriad|a plethora|a wide range|a wide variety) of\b/gi, 'many'],
+  [/\bplays an? (?:crucial|pivotal|vital|key|important|significant) role in\b/gi, 'is key to'],
+  [/\bplay an? (?:crucial|pivotal|vital|key|important|significant) role in\b/gi, 'are key to'],
+  [/\bin order to\b/gi, 'to'],
+  [/\bdue to the fact that\b/gi, 'because'],
+  [/\ba testament to\b/gi, 'proof of'],
+  [/\bserves as\b/gi, 'is'],
+  [/\bit can be argued that\s+/gi, ''],
+];
+const OPENER=/(^|[.!?]["”’)]?\s+|\n\s*)(Moreover|Furthermore|Additionally|In addition|Consequently|Ultimately|Overall|Notably|Importantly|In conclusion|In summary|To summarize|To sum up),\s+([a-z])/g;
+const CONTR=[[/\bit is\b/gi,"it's"],[/\bdo not\b/gi,"don't"],[/\bdoes not\b/gi,"doesn't"],[/\bis not\b/gi,"isn't"],[/\bare not\b/gi,"aren't"],
+  [/\bcannot\b/gi,"can't"],[/\bwill not\b/gi,"won't"],[/\bthat is\b/gi,"that's"],[/\bthere is\b/gi,"there's"],[/\bthey are\b/gi,"they're"]];
+const matchCase=(src,rep)=> src[0]===src[0].toUpperCase() && src[0]!==src[0].toLowerCase() ? rep[0].toUpperCase()+rep.slice(1) : rep;
+const atSentenceStart=(t,i)=>{ const before=t.slice(0,i).replace(/["“”’(\s]+$/,''); return before==='' || /[.!?\n]$/.test(before); };
+
+function finishCandidates(t, reg){
+  const C=[];
+  let m; const WR=/\b[A-Za-z]+\b/g;
+  while((m=WR.exec(t))){ const rep=SWAP[m[0].toLowerCase()]; if(rep) C.push({start:m.index,end:m.index+m[0].length,before:m[0],after:matchCase(m[0],rep),kind:'Plain word'}); }
+  PHRASES.forEach(([re,rep])=>{ re.lastIndex=0; let x; while((x=re.exec(t))){
+    let start=x.index, end=x.index+x[0].length, after=rep;
+    // A filler opener right before the phrase ("Moreover, it is important to note that ...") goes in the same edit.
+    const pre=t.slice(0,start).match(/(^|[.!?]["”’)]?\s+|\n\s*)(?:Moreover|Furthermore|Additionally|In addition|Consequently|Notably|Importantly|Overall|Ultimately),\s+$/);
+    if(pre) start-= pre[0].length-pre[1].length;
+    if(atSentenceStart(t,start)){ if(after===''){ const nx=t[end]; if(nx && /[a-z]/.test(nx)){ after=nx.toUpperCase(); end++; } } else after=after[0].toUpperCase()+after.slice(1); }
+    C.push({start,end,before:t.slice(start,end),after,kind:'Stock phrase'}); } });
+  OPENER.lastIndex=0; while((m=OPENER.exec(t))){ const s=m.index+m[1].length, e=m.index+m[0].length; C.push({start:s,end:e,before:t.slice(s,e),after:m[3].toUpperCase(),kind:'Filler opener'}); }
+  if(reg!=='academic') CONTR.forEach(([re,rep])=>{ re.lastIndex=0; let x; while((x=re.exec(t))) C.push({start:x.index,end:x.index+x[0].length,before:x[0],after:matchCase(x[0],rep),kind:'Contraction'}); });
+  sentences(t).forEach(s=>{ const n=countWords(s.text); if(n<=28) return;
+    const seps=[...s.text.matchAll(/,\s+(and|but)\s+|;\s+/g)];
+    let best=null; seps.forEach(x=>{ const left=countWords(s.text.slice(0,x.index)), right=n-left; if(left<6||right<6) return;
+      const d=Math.abs(left-right); if(!best||d<best.d) best={x,d}; });
+    if(!best) return; const x=best.x, st=s.start+x.index, en=st+x[0].length, nx=t[en];
+    if(!nx||!/[a-z]/.test(nx)) return;
+    const conj = x[1]==='but' ? '. But ' : '. ';
+    const after = conj==='. ' ? '. '+nx.toUpperCase() : '. But '+nx;
+    C.push({start:st,end:en+1,before:t.slice(st,en+1),after,kind:'Split long sentence'});
+  });
+  return C;
+}
+function applyChanges(base, list){ let t=base; list.slice().sort((a,b)=>b.start-a.start).forEach(c=>{ t=t.slice(0,c.start)+c.after+t.slice(c.end); }); return t; }
+function finishingPass(base, reg){
+  const rank={'Stock phrase':0,'Filler opener':1,'Plain word':2,'Contraction':3,'Split long sentence':4};
+  const C=finishCandidates(base,reg).sort((a,b)=>b.start-a.start || rank[a.kind]-rank[b.kind]);
+  const kept=[]; let cur=base, curObj=objective(analyzeAI(base)), floor=Infinity;
+  for(const c of C){
+    if(c.end>floor) continue;                                   // overlaps a later accepted edit
+    const cand=cur.slice(0,c.start)+c.after+cur.slice(c.end);   // positions before `floor` are unchanged
+    const ob=objective(analyzeAI(cand));
+    // Known tells always go; plain-word swaps may cost a hair of rhythm; structural edits must not raise the score.
+    const tol = (c.kind==='Stock phrase'||c.kind==='Filler opener') ? Infinity : c.kind==='Plain word' ? 1.0 : 0.001;
+    if(ob<=curObj+tol){ cur=cand; curObj=ob; kept.push({...c,on:true}); floor=c.start; }
+  }
+  return {text:cur, changes:kept};
+}
+
+/* ---------- The rewrite loop ---------- */
+let finishBase='', finishChanges=[], baseText='';
+function logRound(label, pct, extra){ roundsLog.push({label,pct,extra:extra||'',kept:false}); drawRounds(); const li=document.createElement('li'); li.dataset.label=label; li.textContent=`${label}: ${pct}% AI signal${extra?' · '+extra:''}`; $('rounds').appendChild(li); }
+function markKept(label){ roundsLog.forEach(r=>{ r.kept = r.label===label; }); drawRounds(); [...$('rounds').children].forEach(li=>{ li.classList.toggle('kept', li.dataset.label===label); if(li.dataset.label===label && !li.textContent.endsWith('(kept)')) li.textContent+=' (kept)'; }); }
+
+$('rewriteBtn').onclick=async()=>{
+  const text=$('draft').value; if(!text.trim()||!sample) return;
+  const mode=$('mode').value, reg=$('register').value; scoreReg=reg;
+  let vs=null, vsample='';
+  if(mode==='voice'){ vsample=$('voice').value.trim(); if(countWords(vsample)<120){ $('rwState').textContent='Paste at least 120 words of your own writing first.'; return; } vs=voiceStats(vsample); }
+  const rules=rulesFor(reg,vs,false), jrules=rulesFor(reg,vs,true);
+  const r0=analyzeAI(text);
+  let prompt;
+  if(mode==='flagged'){
+    const flagged=new Set(r0.S.map((s,i)=>s.p!=null&&s.p>=0.35?i:-1).filter(i=>i>=0));
+    if(!flagged.size){ $('rwState').textContent='No flagged sentences to rewrite. Choose another mode.'; return; }
+    let marked='', pos=0; r0.S.forEach((s,i)=>{ marked+=text.slice(pos,s.start)+(flagged.has(i)?'⟦'+s.text+'⟧':s.text); pos=s.end; }); marked+=text.slice(pos);
+    prompt=`Rewrite ONLY the sentences wrapped in ⟦ ⟧ so they read like a careful human writer. Copy every other sentence exactly. Remove the ⟦ ⟧ markers. Keep paragraph breaks.\n\n${rules}\n\nText:\n${marked}`;
+  } else if(mode==='voice'){
+    prompt=`Rewrite the draft in the voice of the writing sample: match its sentence length and variation, vocabulary level, punctuation habits and how it opens sentences. Never copy content from the sample.\n\n${rules}\n\nWriting sample (style reference only):\n${vsample.slice(0,6000)}\n\nDraft to rewrite:\n${text}`;
+  } else if(mode==='light'){
+    prompt=`Lightly edit this text: keep most of the wording and change only what reads as formulaic or machine-like, while still meeting the rhythm rule.\n\n${rules}\n\nText:\n${text}`;
+  } else {
+    prompt=`Rewrite this text so it reads like a careful human writer while saying exactly the same things.\n\n${rules}\n\nText:\n${text}`;
+  }
+
+  ctl=new AbortController(); const signal=ctl.signal;
+  $('rewriteBtn').disabled=true; $('stopBtn').hidden=false; $('rwOut').value=''; $('cmp').hidden=true; $('checks').innerHTML='';
+  $('rounds').innerHTML=''; roundsLog=[]; drawRounds(); setBusy(true); showView('result'); $('diffSum').textContent=''; $('rwJudge').textContent=''; $('fixBox').hidden=true; $('useBtn').disabled=true; $('copyBtn').disabled=true;
+  baseText=text;
+  let best={text, obj:objective(r0), r:r0, label:'Original'};
+  const consider=(t,r,label)=>{ const ob=objective(r); if(ob<best.obj-0.01) best={text:t,obj:ob,r,label}; };
+  logRound('Original', r0.pct);
+  const maxRounds = mode==='light' ? 1 : 3;
+  try{
+    $('rwState').textContent='Round 1: rewriting the draft…';
+    const {text:out}=await sample(prompt.slice(0,60000),{signal,cache:false,onText:({text})=>{ $('rwOut').value=text; }});
+    let cur=cleanOut(out), rc=analyzeAI(cur);
+    logRound('Rewrite', rc.pct, keepsFacts(text,cur)?'':'some numbers or citations changed');
+    if(keepsFacts(text,cur)) consider(cur,rc,'Rewrite');
+    $('rwOut').value=cur;
+
+    for(let round=1; round<=maxRounds; round++){
+      if(rc.pct<20) break;
+      const targets=rc.S.map((s,i)=>({s,i})).filter(o=>o.s.p!=null&&o.s.p>=0.4).sort((a,b)=>b.s.p-a.s.p).slice(0,20);
+      if(!targets.length) break;
+      $('rwState').textContent=`Round ${round+1}: trying 3 versions of ${targets.length} sentence${targets.length>1?'s':''}…`;
+      const alts=await askAlternatives(cur, rc, targets, jrules, vsample, signal);
+      let improved=false;
+      for(const t of targets.slice().sort((a,b)=>b.s.start-a.s.start)){
+        const opts=(alts.get(t.i)||[]).filter(o=>validOpt(t.s.text,o)); if(!opts.length) continue;
+        let bl={txt:cur, obj:objective(rc), r:rc};
+        for(const o of opts){ const cand=cur.slice(0,t.s.start)+o+cur.slice(t.s.end); const r=analyzeAI(cand); const ob=objective(r); if(ob<bl.obj-0.01) bl={txt:cand,obj:ob,r}; }
+        if(bl.txt!==cur){ cur=bl.txt; rc=bl.r; improved=true; }
+      }
+      logRound(`Round ${round+1}`, rc.pct, improved?'':'no better versions found');
+      if(keepsFacts(text,cur)) consider(cur,rc,`Round ${round+1}`);
+      $('rwOut').value=cur;
+      if(!improved) break;
+    }
+  }catch(e){
+    if(!(e&&e.code==='cancelled')){ $('rwState').textContent=errCopy(e); }
+  }
+
+  // Finishing pass on the best version so far (runs even after Stop).
+  finishBase=best.text;
+  const fin=finishingPass(best.text, reg); finishChanges=fin.changes;
+  if(fin.changes.length){ const rf=analyzeAI(fin.text); logRound('Finishing pass', rf.pct, `${fin.changes.length} small edits`); consider(fin.text, rf, 'Finishing pass');
+    if(best.label!=='Finishing pass'){ finishChanges.forEach(c=>c.on=false); } }
+  markKept(best.label);
+  renderFixes();
+  setResult(best.label==='Finishing pass' ? fin.text : best.text);
+  $('rewriteBtn').disabled=false; $('stopBtn').hidden=true; setBusy(false); showView('compare');
+  $('rwState').textContent = best.label==='Original'
+    ? 'No version beat your original score, so the draft is shown unchanged. Try "Rewrite in my own voice" with a sample of your writing.'
+    : (signal.aborted? 'Stopped. Showing the best version so far.' : 'Done. Showing the lowest-scoring version.');
+
+  // Independent second check by Claude's expert-reader prompt.
+  if(best.label!=='Original'){
+    $('rwJudge').textContent="AI expert-reader check on the result: thinking…";
+    try{ const S=analyzeAI(rewritten).S; const j=await sample.json(judgePrompt(S),{modelTier:'default'});
+      $('rwJudge').textContent=`AI expert-reader check on the result: ${Math.round(clamp(+j.overall||0,0,100))}% likely AI`+(Array.isArray(j.cues)&&j.cues.length?` · ${j.cues.slice(0,3).join('; ')}`:''); }
+    catch(e){ $('rwJudge').textContent="AI expert-reader check: "+errCopy(e); }
+  }
+};
+$('stopBtn').onclick=()=>ctl&&ctl.abort();
+
+function setResult(t){ rewritten=t; $('rwOut').value=t; afterRewrite(baseText, t); }
+function renderFixes(){
+  if(!finishChanges.length){ $('fixBox').hidden=true; return; }
+  $('fixBox').hidden=false; $('fixSum').textContent=`Finishing-pass changes (${finishChanges.filter(c=>c.on).length} of ${finishChanges.length} applied)`;
+  $('fixes').innerHTML=finishChanges.slice().sort((a,b)=>a.start-b.start).map((c)=>{ const k=finishChanges.indexOf(c);
+    return `<label><input type="checkbox" id="fx${k}" data-fx="${k}" ${c.on?'checked':''}><span><b>${esc(c.kind)}:</b> <s>${esc(c.before.trim())}</s> → ${esc(c.after.trim()||'(removed)')}</span></label>`; }).join('');
+}
+$('fixes').addEventListener('change',e=>{ const k=e.target.dataset.fx; if(k==null) return; finishChanges[+k].on=e.target.checked;
+  setResult(applyChanges(finishBase, finishChanges.filter(c=>c.on))); renderFixes(); });
+
+function afterRewrite(before, after){
+  const a0=analyzeAI(before), s0=lastSim.pct;
+  const a1=analyzeAI(after), s1=analyzeSim(after,sources,+$('minMatch').value||8,$('exQuotes').checked);
+  const cv0=a0.docCv==null?'n/a':a0.docCv.toFixed(2), cv1=a1.docCv==null?'n/a':a1.docCv.toFixed(2);
+  $('cmpAi').textContent=`${a0.pct}% → ${a1.pct}%`; $('cmpSim').textContent=`${s0}% → ${s1.pct}%`;
+  $('cmpCv').textContent=`${cv0} → ${cv1}`;
+  $('cmp').hidden=false;
+  const P=protectedBits(before), lost=k=>P[k].filter(x=>!after.includes(x));
+  const ln=lost('nums'), lc=lost('cites'), lq=lost('quotes');
+  const wb=countWords(before), wa=countWords(after); const ratio=wa/(wb||1);
+  const checks=[
+    [!ln.length, ln.length? 'numbers changed or missing: '+ln.slice(0,6).join(', ') : `all ${P.nums.length} numbers`],
+    [!lc.length, lc.length? 'citations changed or missing: '+lc.slice(0,4).join(', ') : `all ${P.cites.length} citations`],
+    [!lq.length, lq.length? `${lq.length} quotation(s) changed` : `all ${P.quotes.length} quotations`],
+    [ratio>0.7&&ratio<1.4, `length ${wb} → ${wa} words`]
+  ];
+  if(s1.pct>0) checks.push([false, `${s1.pct}% still matches your sources. Rewording is not citing; use Quote and cite.`]);
+  $('checks').innerHTML = checks.map(([ok,msg])=>`<li class="${ok?'ok':'bad'}">${ok?'Kept':'Check'}: ${esc(msg)}</li>`).join('');
+  $('useBtn').disabled=false; $('copyBtn').disabled=false;
+  const d=renderDiff(before, after), firstResult=!lastRewrite;
+  lastRewrite={before, after, ai0:a0.pct, ai1:a1.pct, sim0:s0, sim1:s1.pct, cv0, cv1, checks, segs:d.segs, changed:d.changed, total:d.total};
+  const tone=bandAI(a1.pct)[1].slice(2); setTab('Rw', a1.pct+'%', `AI signal, was ${a0.pct}%`, tone);
+  $('rRw').disabled=false; if(firstResult) $('rRw').checked=true;
+}
+$('useBtn').onclick=()=>{ if(!rewritten) return; $('draft').value=rewritten; scan(); $('t-ai').click(); };
+$('copyBtn').onclick=async()=>{ try{ await navigator.clipboard.writeText($('rwOut').value); $('copyBtn').textContent='Copied'; setTimeout(()=>$('copyBtn').textContent='Copy',1500); }catch{ $('rwOut').select(); } };
+
+/* ---------- File upload: .docx (mammoth), .pdf (pdf.js), .txt/.md ---------- */
+// Bundled copies in vendor/ load first, so the app works offline; the CDN is a fallback.
+const LIBS={
+  mammoth:[['vendor/mammoth.browser.min.js'],['https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js']],
+  jspdf:[['vendor/jspdf.umd.min.js'],['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js']],
+  jszip:[['vendor/jszip.min.js'],['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js']],
+  pdf:[['vendor/pdf.min.js','vendor/pdf.worker.min.js'],['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js','https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js']]
+};
+const loaded={};
+function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>{ s.remove(); rej(new Error('Could not load the file reader. Check your connection and try again.')); }; document.head.appendChild(s); }); }
+function need(name){ if(!loaded[name]) loaded[name]=(async()=>{ let last;
+    for(const set of LIBS[name]){ try{ for(const u of set) await loadScript(u); return; }catch(e){ last=e; } }
+    throw last; })().catch(e=>{ delete loaded[name]; throw e; }); return loaded[name]; }
+function reflow(lines){
+  // Join PDF lines into paragraphs: keep blank-line breaks, mend hyphenated line ends.
+  const out=[]; let para='';
+  lines.forEach(l=>{ const t=l.trim(); if(!t){ if(para){ out.push(para); para=''; } return; }
+    if(!para) para=t; else if(/[a-z]-$/.test(para)) para=para.slice(0,-1)+t; else para+=' '+t; });
+  if(para) out.push(para);
+  return out.join('\n\n');
+}
+async function extractText(file){
+  const name=(file.name||'').toLowerCase();
+  if(name.endsWith('.doc')) throw new Error('Old .doc files are not supported. Save it as .docx in Word and upload again.');
+  if(file.size>25*1024*1024) throw new Error('That file is over 25 MB. Try a smaller file or paste the text.');
+  if(name.endsWith('.docx')||file.type.includes('wordprocessingml')){
+    await need('mammoth');
+    const r=await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
+    return r.value.replace(/\n{3,}/g,'\n\n').trim();
+  }
+  if(name.endsWith('.pdf')||file.type==='application/pdf'){
+    await need('pdf');
+    const lib=window.pdfjsLib;
+    const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
+    const lines=[];
+    for(let p=1;p<=doc.numPages;p++){
+      const c=await (await doc.getPage(p)).getTextContent(); let line='', lastY=null, gap=null;
+      c.items.forEach(it=>{ const y=it.transform?it.transform[5]:null;
+        if(lastY!=null && y!=null && Math.abs(y-lastY)>0.5){ const d=Math.abs(y-lastY); lines.push(line); line='';
+          if(gap!=null && d>gap*1.6) lines.push(''); gap = gap==null? d : Math.min(gap,d); }
+        line+=it.str; lastY=y; });
+      if(line) lines.push(line); lines.push('');
+    }
+    const text=reflow(lines).trim();
+    if(countWords(text)<20) throw new Error('This PDF has almost no selectable text. It may be a scan; run it through OCR first, then upload again.');
+    return text;
+  }
+  if(name.endsWith('.txt')||name.endsWith('.md')||file.type.startsWith('text/')) return (await file.text()).trim();
+  throw new Error('Unsupported file. Upload a .docx, .pdf or .txt file.');
+}
+async function loadDraftFile(file){
+  $('fileMsg').textContent='Reading '+file.name+'…';
+  try{ const t=await extractText(file); $('draft').value=t; $('exampleNote').hidden=true;
+    if(sources.length===1 && sources[0].title===EX_SRC.title){ sources=[]; renderSources(); }
+    scan(); $('fileMsg').textContent=`Loaded ${file.name}: ${countWords(t)} words. Headers, footnotes and tables come through as plain lines; tidy them before scanning if needed.`; }
+  catch(e){ $('fileMsg').textContent=(e&&e.message)||'Could not read that file.'; }
+}
+$('uploadBtn').onclick=()=>$('fileIn').click();
+$('fileIn').onchange=e=>{ const f=e.target.files[0]; if(f) loadDraftFile(f); e.target.value=''; };
+const dz=$('draft');
+['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{ if(e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ e.preventDefault(); dz.classList.add('drag'); } }));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,()=>dz.classList.remove('drag')));
+dz.addEventListener('drop',e=>{ const f=e.dataTransfer && e.dataTransfer.files[0]; if(f){ e.preventDefault(); loadDraftFile(f); } });
+$('addSrcFile').onclick=()=>$('srcFileIn').click();
+$('srcFileIn').onchange=async e=>{ const files=[...e.target.files]; e.target.value=''; let ok=0; const errs=[];
+  for(const f of files){ if(sources.length>=8){ errs.push('8-source limit reached'); break; }
+    $('srcFileMsg').textContent='Reading '+f.name+'…';
+    try{ const t=await extractText(f); sources.push({title:f.name.replace(/\.[^.]+$/,''),text:t}); ok++; }
+    catch(err){ errs.push(f.name+': '+((err&&err.message)||'unreadable')); } }
+  renderSources(); scan(); $('srcFileMsg').textContent=(ok?`Added ${ok} source(s). `:'')+errs.join(' · '); };
+
+/* ---------- Dials, tab cards, busy state ---------- */
+function mountGauge(id, ticks){
+  const t=ticks.map(p=>{ const a=(p*3.6-90)*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+    return `<line class="gtick" x1="${(60+43*c).toFixed(1)}" y1="${(60+43*s).toFixed(1)}" x2="${(60+57*c).toFixed(1)}" y2="${(60+57*s).toFixed(1)}"/>`; }).join('');
+  $(id).insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="gtrack" cx="60" cy="60" r="50"/><circle class="gval" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 60 60)" style="opacity:0"/>${t}</svg>`);
+}
+function setGauge(id, pct, tone){ const c=$(id).querySelector('.gval'); if(!c) return; c.setAttribute('stroke-dasharray', `${clamp(pct,0,100)} 100`); c.style.opacity = pct>0 ? 1 : 0; $(id).dataset.tone=tone; }
+const TAB_OF={Ai:'t-ai',Sim:'t-sim',Rw:'t-hum'};
+function setTab(key, value, sub, tone){ $('tab'+key).textContent=value; $('tab'+key+'S').textContent=sub; $(TAB_OF[key]).dataset.tone=tone||''; }
+function setBusy(on){ $('rwProg').hidden=!on; if(on) setTab('Rw','…','Rewriting',''); }
+
+/* ---------- Inspectors: why a sentence was flagged, where a match comes from ---------- */
+function closeInspect(id){ const el=$(id); el.hidden=true; el.innerHTML=''; $(id==='aiInspect'?'aiReader':'simReader').querySelectorAll('.sel').forEach(x=>x.classList.remove('sel')); }
+function openInspect(id, target, head, body){ closeInspect(id); target.classList.add('sel'); const el=$(id);
+  el.innerHTML=`<div class="insp-head"><b>${head}</b><button class="ghost xbtn" data-close="${id}">Close</button></div>${body}`; el.hidden=false; }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-close]'); if(b) closeInspect(b.dataset.close); });
+function onPick(readerId, sel, fn){ const rd=$(readerId);
+  const h=e=>{ const t=e.target.closest(sel); if(!t||!rd.contains(t)) return; if(e.type==='keydown'){ if(e.key!=='Enter'&&e.key!==' ') return; e.preventDefault(); } fn(t); };
+  rd.addEventListener('click',h); rd.addEventListener('keydown',h); }
+
+function sentenceReasons(i){
+  const r=lastAI, s=r.S[i], f=s.f, out=[];
+  const lw=s.text.toLowerCase().replace(/’/g,"'"); const ws=words(s.text).map(x=>x.w);
+  const stock=[...new Set(ws.filter(w=>AI_WORDS.has(w)))]; const ph=AI_PHRASES.filter(p=>lw.includes(p));
+  if(stock.length) out.push(['Stock vocabulary', stock.join(', ')]);
+  if(ph.length) out.push(['Template phrase', ph.map(p=>'"'+p+'"').join(', ')]);
+  if(f.opener) out.push(['Transition opener', 'Opens with "'+(TRANS2.find(t=>lw.startsWith(t))||ws[0]||'')+'"']);
+  const q=r.S.map((x,k)=>x.f.n>=5?k:-1).filter(k=>k>=0), at=q.indexOf(i);
+  if(at>=0){ const nb=q.slice(Math.max(0,at-2),at+3).map(k=>r.S[k].f.n), c=cv(nb);
+    if(nb.length>=3 && c!=null && c<0.4) out.push(['Even rhythm', `This sentence and its neighbours run ${nb.join(', ')} words, with little variation`]); }
+  if(f.n && f.chars/f.n>5.5) out.push(['Long words', `Average ${(f.chars/f.n).toFixed(1)} letters per word`]);
+  if(f.triad) out.push(['List of three', 'Uses a three-item list, a common model habit']);
+  if(f.dash) out.push(['Dashes', 'Uses a dash aside']);
+  return out;
+}
+onPick('aiReader','mark[data-s]',t=>{ const i=+t.dataset.s, rs=sentenceReasons(i);
+  const body = (rs.length ? `<dl class="reasons">${rs.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`
+      : '<p class="insp-p">No single tell in this sentence. Scores are averaged over overlapping 5-sentence windows, so it is flagged because of the sentences around it.</p>')
+    + (judge ? '<p class="insp-p meta">The percentage blends the style signals with the AI reader\'s view of this sentence.</p>' : '');
+  openInspect('aiInspect', t, `Sentence ${i+1} · ${esc(t.dataset.p)}% AI-style`, body); });
+
+function sourceExcerpt(si, draftSlice){
+  const src=sources[si] && sources[si].text; if(!src) return null;
+  const SW=words(src), dw=words(draftSlice).map(x=>x.w); if(!dw.length) return null;
+  for(let i=0;i+dw.length<=SW.length;i++){ let ok=true; for(let j=0;j<dw.length;j++){ if(SW[i+j].w!==dw[j]){ ok=false; break; } }
+    if(ok){ const a=SW[Math.max(0,i-12)].start, ms=SW[i].start, me=SW[i+dw.length-1].end, b=SW[Math.min(SW.length-1,i+dw.length+11)].end;
+      return {pre:(a>0?'… ':'')+src.slice(a,ms), hit:src.slice(ms,me), post:src.slice(me,b)+(b<src.length?' …':'')}; } }
+  return null;
+}
+onPick('simReader','[data-m]',t=>{ const m=simMarks[+t.dataset.m]; if(!m) return; const title=sources[m.src]? (sources[m.src].title||'Source '+(m.src+1)) : 'Source';
+  const text=lastText.slice(m.start,m.end);
+  if(m.kind==='m'){ const ex=sourceExcerpt(m.src,text);
+    openInspect('simInspect', t, `${countWords(text)} words match ${esc(title)}`,
+      ex ? `<p class="insp-src">${esc(ex.pre)}<mark style="background:${SRC_COLORS[m.src%4]}">${esc(ex.hit)}</mark>${esc(ex.post)}</p><p class="insp-p meta">The passage as it appears in the source. Quote it and cite it, or rewrite it and cite it.</p>`
+         : '<p class="insp-p">This highlight joins more than one matched run from the source.</p>');
+  } else {
+    openInspect('simInspect', t, `Possible paraphrase of ${esc(title)} · cosine ${m.score.toFixed(2)}`,
+      `<p class="insp-src">${esc(m.ref||'')}</p><p class="insp-p meta">The closest sentence in the source. The wording differs but most content words are shared. Cite it.</p>`); } });
+
+/* ---------- Rewrite: round chart and before/after view ---------- */
+let roundsLog=[], lastRewrite=null;
+function drawRounds(){ const el=$('roundChart'), L=roundsLog, n=L.length; if(n<2){ el.setAttribute('hidden',''); el.innerHTML=''; return; }
+  const Wd=320, H=112, px=30, top=30, bot=26; const X=i=>px+i*(Wd-2*px)/(n-1), Y=p=>top+(100-clamp(p,0,100))*(H-top-bot)/100;
+  const short=l=>l==='Original'?'Start':l==='Finishing pass'?'Finish':l.replace('Round ','Round ');
+  const d=L.map((r,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(r.pct).toFixed(1)}`).join('');
+  el.innerHTML=`<line class="rc-thr" x1="${px-14}" x2="${Wd-px+14}" y1="${Y(20).toFixed(1)}" y2="${Y(20).toFixed(1)}"/><text class="rc-t" x="2" y="${(Y(20)+3).toFixed(1)}">20</text><path class="rc-line" d="${d}"/>`
+    + L.map((r,i)=>`<circle class="rc-dot${r.kept?' kept':''}" cx="${X(i).toFixed(1)}" cy="${Y(r.pct).toFixed(1)}" r="${r.kept?5:4}"/><text class="rc-v${r.kept?' kept':''}" x="${X(i).toFixed(1)}" y="14" text-anchor="middle">${r.pct}%</text><text class="rc-t" x="${X(i).toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(short(r.label))}</text>`).join('');
+  el.removeAttribute('hidden'); }
+function showView(v){ $('rwOut').hidden = v!=='result'; $('diff').hidden = v!=='compare'; $('vResult').setAttribute('aria-pressed', v==='result'); $('vCompare').setAttribute('aria-pressed', v==='compare'); }
+$('vResult').onclick=()=>showView('result');
+$('vCompare').onclick=()=>showView('compare');
+function renderDiff(before, after){
+  const norm=t=>t.toLowerCase().replace(/\s+/g,' ').trim();
+  const sb=sentences(before), sa=sentences(after);
+  const inA=new Set(sa.map(s=>norm(s.text))), inB=new Set(sb.map(s=>norm(s.text)));
+  const paint=(text,S,other,cls)=>{ let h='', pos=0; const segs=[]; let n=0;
+    S.forEach(s=>{ if(s.start>pos){ h+=esc(text.slice(pos,s.start)); segs.push({t:text.slice(pos,s.start),chg:false}); }
+      const body=text.slice(s.start,s.end), chg=!other.has(norm(s.text)); if(chg) n++;
+      h+= chg ? `<mark class="${cls}">${esc(body)}</mark>` : esc(body); segs.push({t:body,chg}); pos=s.end; });
+    if(pos<text.length){ h+=esc(text.slice(pos)); segs.push({t:text.slice(pos),chg:false}); }
+    return {h,segs,n}; };
+  const B=paint(before,sb,inA,'d-old'), A=paint(after,sa,inB,'d-new');
+  $('diffBefore').innerHTML=B.h; $('diffAfter').innerHTML=A.h;
+  $('diffSum').textContent = A.n ? `${A.n} of ${sa.length} sentences changed` : 'No sentences changed';
+  $('vCompare').disabled=false;
+  return {segs:A.segs, changed:A.n, total:sa.length};
+}
+
+/* ---------- Reports: one block list, rendered to PDF (jsPDF) or Word (.docx via JSZip) ---------- */
+const RC={ink:[28,35,33],muted:[93,103,99],line:[217,221,216],soft:[232,235,230],accent:[47,93,80],good:[47,122,79],warn:[176,122,18],bad:[178,64,47],
+  ai3:[245,220,214],ai2:[246,234,208],src:[[201,223,247],[243,214,193],[220,210,242],[207,234,223]],chg:[220,239,226]};
+const hex=c=>c.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+const DISCLAIMER='Scores are estimates from writing style and from the sources added to the tool. They are not Turnitin, GPTZero or Pangram results, and on their own they are not proof of misconduct.';
+
+function reportModel(inc){
+  const now=new Date();
+  const m={ date: now.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+', '+now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),
+    words: countWords(lastText), register: $('register').selectedOptions[0].textContent };
+  if(inc.ai){ const shown=combined(), [band,cls]=bandAI(shown);
+    m.ai={ pct:shown, label:$('aiPct').textContent, band, tone:cls.slice(2), sub:$('aiSub').textContent, segs:aiSegs, signals:aiSignalRows(lastAI),
+      judge: judge ? $('judgeState').textContent : '', hi:aiSegs.filter(s=>s.lv===3).length, mid:aiSegs.filter(s=>s.lv===2).length }; }
+  if(inc.sim){ const r=lastSim, [band,cls]=bandSim(r.pct);
+    m.sim={ pct:r.pct, band, tone:cls.slice(2), sub:$('simSub').textContent, minMatch:+$('minMatch').value||8, exQuotes:$('exQuotes').checked, segs:simSegs,
+      sources: sources.map((s,k)=>({k, title:s.title||'Source '+(k+1), empty:!s.text.trim(), words:r.per[k]?r.per[k].words:0,
+        share:r.nCounted&&r.per[k]?Math.round(100*r.per[k].words/r.nCounted):0, fp:Math.round(100*((r.per[k]&&r.per[k].fp)||0))})).filter(s=>!s.empty),
+      paras: r.para.map(p=>({text:lastText.slice(p.start,p.end), score:p.score.toFixed(2), title:sources[p.src]?(sources[p.src].title||'Source '+(p.src+1)):'Source', ref:p.ref||''})) }; }
+  if(inc.rw && lastRewrite){ m.rw={ ...lastRewrite, rounds:roundsLog.map(r=>({...r})), judge:$('rwJudge').textContent, mode:$('mode').selectedOptions[0].textContent,
+      fixes: finishChanges.filter(c=>c.on).map(c=>({kind:c.kind, before:c.before.trim(), after:c.after.trim()||'(removed)'})) }; }
+  return m;
+}
+
+function reportBlocks(m){
+  const B=[]; const add=b=>B.push(b); let first=true;
+  const section=t=>{ add({k:'h2',text:t,first}); first=false; };
+  add({k:'title',text:'Provenance Desk report',meta:`${m.date}  |  ${m.words} words  |  Register: ${m.register}`});
+  add({k:'p',text:DISCLAIMER,muted:true,small:true});
+  if(m.ai){ const a=m.ai; section('AI signal');
+    add({k:'score',label:a.label,band:a.band,tone:a.tone,sub:a.sub,pct:a.pct,ticks:[20,50],scale:'Scale: under 20% low and unreliable, 20 to 49% mixed, 50% and above strong.'});
+    add({k:'h3',text:'Your text with flagged sentences'});
+    add({k:'legend',items:[{bg:RC.ai3,label:`Likely AI style (${a.hi} sentence${a.hi===1?'':'s'})`},{bg:RC.ai2,label:`Borderline (${a.mid})`}]});
+    add({k:'flow',segs:a.segs.map(s=>({t:s.t,bg:s.lv===3?RC.ai3:s.lv===2?RC.ai2:null}))});
+    add({k:'h3',text:'Signals behind the score'});
+    add({k:'table',widths:[.27,.15,.1,.48],right:[1],head:['Signal','Value','Flag','What it means'],rows:a.signals.map(([n,v,f,w])=>[n,v,f?'AI-like':'',w])});
+    if(a.judge) add({k:'p',text:"AI second opinion. "+a.judge});
+    add({k:'p',text:'Method: overlapping 5-sentence windows are scored on seven style signals, and each sentence takes the average of its windows. The percentage is the share of prose words in flagged sentences. Scores below 20% are shown as an asterisk because they are unreliable.',muted:true,small:true});
+  }
+  if(m.sim){ const s=m.sim; section('Similarity');
+    add({k:'score',label:s.pct+'%',band:s.band,tone:s.tone,sub:s.sub,pct:s.pct,ticks:[25,50,75],scale:'Bands: under 25%, 25 to 49%, 50 to 74%, 75% and above.'});
+    add({k:'p',text:`Settings: matches under ${s.minMatch} words ignored; quoted text ${s.exQuotes?'excluded':'included'}.`,small:true,muted:true});
+    if(!s.sources.length){ add({k:'p',text:'No sources were added, so there was nothing to compare the draft against.'}); }
+    else {
+      add({k:'h3',text:'Your text with matched passages'});
+      add({k:'legend',items:[...s.sources.map(x=>({bg:RC.src[x.k%4],label:x.title})), ...(s.paras.length?[{ul:RC.warn,label:'Possible paraphrase'}]:[])]});
+      add({k:'flow',segs:s.segs.map(x=>({t:x.t,bg:(!x.para&&x.src>=0)?RC.src[x.src%4]:null,ul:x.para?RC.warn:null}))});
+      add({k:'h3',text:'Matches by source'});
+      add({k:'table',widths:[.46,.18,.14,.22],right:[1,2,3],head:['Source','Words matched','Share','Fingerprint overlap'],rows:s.sources.map(x=>[x.title,String(x.words),x.share+'%',x.fp+'%'])});
+      if(s.paras.length){ add({k:'h3',text:'Possible paraphrases'});
+        add({k:'table',widths:[.4,.4,.2],right:[2],head:['In your draft','Closest source sentence','Source, cosine'],rows:s.paras.map(p=>[p.text,p.ref,`${p.title}, ${p.score}`])}); }
+    }
+    add({k:'p',text:'Method: exact runs are found by n-gram seeding and extension, overall overlap by winnowed 5-gram fingerprints, and paraphrase candidates by bag-of-words cosine. Only the sources added to the tool are checked, not the web or other submissions.',muted:true,small:true});
+  }
+  if(m.rw){ const r=m.rw; section('Rewrite');
+    add({k:'p',text:`Mode: ${r.mode}. ${r.changed} of ${r.total} sentences changed.`});
+    add({k:'table',widths:[.4,.3,.3],right:[1,2],head:['Measure','Before','After'],rows:[['AI signal',r.ai0+'%',r.ai1+'%'],['Similarity',r.sim0+'%',r.sim1+'%'],['Sentence-length variation',r.cv0,r.cv1]]});
+    if(r.rounds.length){ add({k:'h3',text:'Score after each round'});
+      add({k:'table',widths:[.3,.2,.5],right:[1],head:['Step','AI signal','Note'],rows:r.rounds.map(x=>[x.label,x.pct+'%',[x.kept?'Kept':'',x.extra].filter(Boolean).join('. ')])}); }
+    add({k:'h3',text:'Rewritten text'});
+    add({k:'legend',items:[{bg:RC.chg,label:'Changed sentence'}]});
+    add({k:'flow',segs:r.segs.map(x=>({t:x.t,bg:x.chg?RC.chg:null}))});
+    add({k:'h3',text:'Checks'});
+    add({k:'list',items:r.checks.map(([ok,msg])=>(ok?'Kept: ':'Check: ')+msg)});
+    if(r.fixes.length){ add({k:'h3',text:'Finishing-pass edits applied'});
+      add({k:'table',widths:[.26,.37,.37],head:['Type','Before','After'],rows:r.fixes.map(f=>[f.kind,f.before,f.after])}); }
+    if(r.judge) add({k:'p',text:r.judge});
+    add({k:'p',text:'The rewrite lowers the score in this tool. Turnitin and Pangram train on rewriting-tool output, so no rewriter can promise to pass them. Disclose AI assistance where your institution or client requires it.',muted:true,small:true});
+  }
+  return B;
+}
+
+function pdfSafe(s){ return String(s).replace(/[“”„]/g,'"').replace(/[‘’‚]/g,"'").replace(/[–—]/g,'-').replace(/…/g,'...').replace(/→/g,'->').replace(/[   ]/g,' ').replace(/[^\x09\x0a\x20-\x7e¡-ÿ]/g,'?'); }
+function buildPdf(blocks, JsPDF){
+  const doc=new JsPDF({unit:'pt',format:'a4'}); const PW=doc.internal.pageSize.getWidth(), PH=doc.internal.pageSize.getHeight(), M=54, W=PW-2*M; let y=M;
+  const need=h=>{ if(y+h>PH-M-16){ doc.addPage(); y=M; } };
+  const font=(st,size,col)=>{ const c=col||RC.ink; doc.setFont('helvetica',st); doc.setFontSize(size); doc.setTextColor(c[0],c[1],c[2]); };
+  const fill=c=>doc.setFillColor(c[0],c[1],c[2]), stroke=c=>doc.setDrawColor(c[0],c[1],c[2]);
+  const para=(txt,size,col,st,gap)=>{ const lh=size*1.42; font(st||'normal',size,col); doc.splitTextToSize(pdfSafe(txt),W).forEach(l=>{ need(lh); doc.text(l,M,y+size); y+=lh; }); y+=gap==null?7:gap; };
+  const draw={
+    title:b=>{ font('bold',21,RC.ink); doc.text(b.text,M,y+21); y+=32; font('normal',9.5,RC.muted); doc.text(pdfSafe(b.meta),M,y+9.5); y+=22; },
+    p:b=>para(b.text, b.small?8.8:10, b.muted?RC.muted:RC.ink),
+    list:b=>b.items.forEach(t=>{ const size=10, lh=14.2; font('normal',size,RC.ink); const ls=doc.splitTextToSize(pdfSafe(t),W-14); need(ls.length*lh); doc.text('-',M+2,y+size); ls.forEach(l=>{ doc.text(l,M+14,y+size); y+=lh; }); y+=2; }) || (y+=8),
+    h2:b=>{ y+=b.first?10:22; need(190); font('bold',15.5,RC.accent); doc.text(pdfSafe(b.text),M,y+15.5); y+=25; stroke(RC.line); doc.setLineWidth(.7); doc.line(M,y,M+W,y); y+=14; },
+    h3:b=>{ need(48); y+=5; font('bold',10.5,RC.ink); doc.text(pdfSafe(b.text),M,y+10.5); y+=19; },
+    score:b=>{ need(96); const col=RC[b.tone]||RC.accent; font('bold',34,col); const lab=pdfSafe(b.label); doc.text(lab,M,y+30); const nw=doc.getTextWidth(lab)+16;
+      font('bold',11.5,col); doc.text(pdfSafe(b.band),M+nw,y+13); font('normal',9.5,RC.muted); doc.splitTextToSize(pdfSafe(b.sub),W-nw).slice(0,2).forEach((l,i)=>doc.text(l,M+nw,y+27+i*12)); y+=46;
+      fill(RC.soft); doc.roundedRect(M,y,W,7,3.5,3.5,'F'); if(b.pct>0){ fill(col); doc.roundedRect(M,y,Math.max(7,W*Math.min(100,b.pct)/100),7,3.5,3.5,'F'); }
+      doc.setDrawColor(255,255,255); doc.setLineWidth(1.6); b.ticks.forEach(t=>doc.line(M+W*t/100,y-1,M+W*t/100,y+8)); y+=17;
+      font('normal',8,RC.muted); doc.text('0%',M,y); b.ticks.forEach(t=>doc.text(t+'%',M+W*t/100,y,{align:'center'})); doc.text('100%',M+W,y,{align:'right'}); y+=10;
+      para(b.scale,8.8,RC.muted,'normal',8); },
+    legend:b=>{ const size=9; font('normal',size,RC.muted); let x=M; need(16);
+      b.items.forEach(it=>{ const lab=pdfSafe(it.label), w=14+doc.getTextWidth(lab)+16; if(x+w>M+W && x>M){ x=M; y+=14; need(16); }
+        if(it.bg){ fill(it.bg); doc.rect(x,y+1,9,9,'F'); } else { stroke(it.ul); doc.setLineWidth(1); doc.setLineDashPattern([2,1.4],0); doc.line(x,y+9,x+9,y+9); doc.setLineDashPattern([],0); }
+        doc.text(lab,x+14,y+size); x+=w; });
+      y+=18; },
+    flow:b=>{ const size=10, lh=16.4; font('normal',size,RC.ink); const sw=doc.getTextWidth(' '); let x=M, fresh=true, space=null; need(lh);
+      const deco=(st,x0,w)=>{ if(st.bg){ fill(st.bg); doc.rect(x0,y+size*0.14,w+0.4,size*1.24,'F'); }
+        if(st.ul){ stroke(st.ul); doc.setLineWidth(.9); doc.setLineDashPattern([2,1.4],0); doc.line(x0,y+size+2.6,x0+w,y+size+2.6); doc.setLineDashPattern([],0); } };
+      const nl=extra=>{ y+=lh+(extra||0); need(lh); x=M; fresh=true; };
+      b.segs.forEach(seg=>{ pdfSafe(seg.t).split(/(\n+|[ \t]+)/).forEach(pt=>{ if(!pt) return;
+        if(pt[0]==='\n'){ nl(pt.length>1?lh*0.4:0); space=null; return; }
+        if(pt[0]===' '||pt[0]==='\t'){ space=seg; return; }
+        const w=doc.getTextWidth(pt); let sp=(space&&!fresh)?sw:0;
+        if(!fresh && x+sp+w>M+W+0.01){ nl(); sp=0; }
+        if(sp){ deco(space,x,sp); x+=sp; }
+        deco(seg,x,w); doc.text(pt,x,y+size); x+=w; fresh=false; space=null; }); });
+      y+=lh+8; },
+    table:b=>{ const size=9, lh=12.2, pad=5, cw=b.widths.map(f=>W*f), xs=[]; let acc=M; cw.forEach(w=>{ xs.push(acc); acc+=w; }); const right=b.right||[];
+      const row=(cells,hd)=>{ font(hd?'bold':'normal',hd?7.8:size,hd?RC.muted:RC.ink);
+        const wr=cells.map((c,i)=>doc.splitTextToSize(pdfSafe(String(c==null?'':c)),cw[i]-2*pad)); const h=Math.max(1,...wr.map(a=>a.length))*lh+7; need(h+1);
+        if(hd){ fill(RC.soft); doc.rect(M,y,W,h,'F'); }
+        wr.forEach((ls,i)=>ls.forEach((l,k)=>{ const r=right.includes(i); doc.text(l, r? xs[i]+cw[i]-pad : xs[i]+pad, y+size+2.5+k*lh, r?{align:'right'}:undefined); }));
+        y+=h; stroke(RC.soft); doc.setLineWidth(.6); doc.line(M,y,M+W,y); };
+      row(b.head.map(h=>h.toUpperCase()),true); b.rows.forEach(r=>row(r,false)); y+=12; }
+  };
+  blocks.forEach(b=>draw[b.k](b));
+  const n=doc.getNumberOfPages(); for(let i=1;i<=n;i++){ doc.setPage(i); font('normal',8,RC.muted); doc.text('Provenance Desk',M,PH-32); doc.text(`Page ${i} of ${n}`,PW-M,PH-32,{align:'right'}); }
+  return doc.output('arraybuffer');
+}
+
+function buildDocx(blocks, JSZip){
+  const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', TW=9306;
+  const xesc=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const R=(t,o={})=> t==='' ? '' : `<w:r><w:rPr>${o.b?'<w:b/>':''}${o.color?`<w:color w:val="${o.color}"/>`:''}${o.size?`<w:sz w:val="${Math.round(o.size*2)}"/><w:szCs w:val="${Math.round(o.size*2)}"/>`:''}${o.ul?`<w:u w:val="wave" w:color="${o.ul}"/>`:''}${o.bg?`<w:shd w:val="clear" w:color="auto" w:fill="${o.bg}"/>`:''}</w:rPr><w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
+  const P=(runs,o={})=>`<w:p><w:pPr>${o.style?`<w:pStyle w:val="${o.style}"/>`:''}${o.keep?'<w:keepNext/>':''}${o.pb?'<w:pageBreakBefore/>':''}<w:spacing w:before="${o.before||0}" w:after="${o.after==null?120:o.after}"${o.line?` w:line="${o.line}" w:lineRule="auto"`:''}/>${o.ind?`<w:ind w:left="${o.ind}" w:hanging="${o.ind}"/>`:''}${o.right?'<w:jc w:val="right"/>':''}</w:pPr>${runs}</w:p>`;
+  const MUTED=hex(RC.muted), BORDER=n=>`<w:${n} w:val="single" w:sz="4" w:space="0" w:color="${hex(RC.line)}"/>`;
+  const out={
+    title:b=>P(R(b.text),{style:'Title',after:60})+P(R(b.meta,{color:MUTED,size:9.5}),{after:160}),
+    p:b=>P(R(b.text,{color:b.muted?MUTED:null,size:b.small?9:null}),{after:140}),
+    list:b=>b.items.map(t=>P(R('•\t'+t),{after:40,ind:284})).join('')+P('',{after:60}),
+    h2:b=>P(R(b.text),{style:'Heading1',before:b.first?320:520,after:160}),
+    h3:b=>P(R(b.text),{style:'Heading2',before:200,after:100}),
+    score:b=>{ const col=hex(RC[b.tone]||RC.accent); return P(R(b.label,{b:true,size:30,color:col})+R('   '+b.band,{b:true,size:12,color:col}),{after:40,keep:true})+P(R(b.sub,{color:MUTED,size:9.5}),{after:40,keep:true})+P(R(b.scale,{color:MUTED,size:9}),{after:160}); },
+    legend:b=>P(b.items.map(it=>(it.bg?R('      ',{bg:hex(it.bg)}):R('abc',{ul:hex(it.ul),color:MUTED,size:9}))+R('  '+it.label+'      ',{color:MUTED,size:9})).join(''),{after:120,keep:true}),
+    flow:b=>{ const paras=[[]]; b.segs.forEach(seg=>{ const st={bg:seg.bg?hex(seg.bg):null,ul:seg.ul?hex(seg.ul):null};
+        seg.t.split('\n').forEach((piece,i)=>{ if(i>0) paras.push([]); if(piece) paras[paras.length-1].push(R(piece,st)); }); });
+      return paras.filter(p=>p.length).map(p=>P(p.join(''),{after:160,line:324})).join(''); },
+    table:b=>{ const ws=b.widths.map(f=>Math.round(TW*f)), right=b.right||[];
+      const tr=(cells,hd)=>`<w:tr>${hd?'<w:trPr><w:tblHeader/></w:trPr>':''}${cells.map((c,i)=>`<w:tc><w:tcPr><w:tcW w:w="${ws[i]}" w:type="dxa"/>${hd?`<w:shd w:val="clear" w:color="auto" w:fill="${hex(RC.soft)}"/>`:''}</w:tcPr>${P(R(String(c==null?'':c),hd?{b:true,size:8.5,color:MUTED}:{size:9.5}),{before:50,after:50,right:right.includes(i)})}</w:tc>`).join('')}</w:tr>`;
+      return `<w:tbl><w:tblPr><w:tblW w:w="${TW}" w:type="dxa"/><w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(BORDER).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${tr(b.head,true)}${b.rows.map(r=>tr(r,false)).join('')}</w:tbl>${P('',{after:100})}`; }
+  };
+  const body=blocks.map(b=>out[b.k](b)).join('');
+  const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const documentXml=`${X}<w:document ${NS}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1300" w:bottom="1300" w:left="1300" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const stylesXml=`${X}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:color w:val="${hex(RC.ink)}"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>`
+    +`<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>`
+    +`<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:rPr><w:b/><w:sz w:val="44"/><w:szCs w:val="44"/></w:rPr></w:style>`
+    +`<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="${hex(RC.line)}"/></w:pBdr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="${hex(RC.accent)}"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:style>`
+    +`<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="23"/><w:szCs w:val="23"/></w:rPr></w:style></w:styles>`;
+  const z=new JSZip();
+  z.file('[Content_Types].xml',`${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`);
+  z.file('_rels/.rels',`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  z.file('word/_rels/document.xml.rels',`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  z.file('word/document.xml',documentXml); z.file('word/styles.xml',stylesXml);
+  return z.generateAsync({type:'arraybuffer',compression:'DEFLATE'});
+}
+
+/* ---------- Report drawer ---------- */
+let downloads=null, lastText='';
+const reportMsg=t=>{ $('reportMsg').textContent=t; };
+function syncReportOpts(){ $('rRw').disabled=!lastRewrite; if(!lastRewrite) $('rRw').checked=false; }
+$('reportBtn').onclick=()=>{ const p=$('reportPanel'); p.hidden=!p.hidden; $('reportBtn').setAttribute('aria-expanded', String(!p.hidden)); syncReportOpts();
+  if(!p.hidden && !downloads) reportMsg('Downloads are blocked in this view. Open the page directly in your browser to save a report.'); };
+function dlErr(e){ const c=e&&e.code;
+  if(c==='declined') return 'Download cancelled.';
+  if(c==='rate_limited') return 'A download prompt is already open. Answer it, then try again.';
+  if(c==='rejected_extension'||c==='extension_not_enabled') return 'This file format is not available in this view. Try the other format.';
+  if(c==='too_large') return 'The report is too large to save here. Untick a section and try again.';
+  if(c) return 'Downloads are blocked in this view. Open the page directly in your browser to save a report.';
+  return (e&&e.libLoad) ? 'Could not load the report builder. Check your connection and try again.' : 'The report could not be built. Scan the draft again and retry.'; }
+$('reportGo').onclick=async()=>{
+  if(!downloads){ reportMsg('Downloads are blocked in this view. Open the page directly in your browser to save a report.'); return; }
+  if($('draft').value!==lastText) scan();
+  if(!lastText.trim()){ reportMsg('Add a draft first. There is nothing to report on yet.'); return; }
+  const fmt=document.querySelector('input[name="rfmt"]:checked').value;
+  const inc={ai:$('rAi').checked, sim:$('rSim').checked, rw:$('rRw').checked && !!lastRewrite};
+  if(!inc.ai && !inc.sim && !inc.rw){ reportMsg('Choose at least one section to include.'); return; }
+  $('reportGo').disabled=true; reportMsg('Building the report…');
+  try{
+    const blocks=reportBlocks(reportModel(inc)); let data;
+    try{ await need(fmt==='pdf'?'jspdf':'jszip'); }catch(e){ throw {libLoad:true}; }
+    data = fmt==='pdf' ? buildPdf(blocks, window.jspdf.jsPDF) : await buildDocx(blocks, window.JSZip);
+    const d=new Date(), stamp=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    reportMsg('Confirm the download in the prompt.');
+    await downloads.save({filename:`provenance-desk-report-${stamp}.${fmt}`, data});
+    reportMsg(`Saved the ${fmt==='pdf'?'PDF':'Word'} report.`);
+  }catch(e){ reportMsg(dlErr(e)); }
+  finally{ $('reportGo').disabled=false; }
+};
+
+/* ---------- Boot ---------- */
+mountGauge('aiGauge',[20,50]); mountGauge('simGauge',[25,50,75]);
+loadExample();
+function providerLabel(){ const L=window.ProvenanceLLM; if(!L) return ''; const st=L.settings; return st.provider==='anthropic'? 'Claude ('+L.model()+')' : (L.model()||'model'); }
+function connectAI(){
+  const L=window.ProvenanceLLM;
+  sample = L ? L.sampler() : null;
+  $('claudeState').textContent = sample? 'AI ready: '+providerLabel() : 'Scoring works offline; add an AI provider to rewrite';
+  $('claudeChip').className = 'status '+(sample?'on':'off');
+  scan();
+}
+function openSettings(){
+  const L=window.ProvenanceLLM, st=L.settings;
+  $('setProvider').innerHTML=Object.entries(L.PROVIDERS).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('');
+  $('setProvider').value=st.provider; $('setKey').value=st.apiKey||''; $('setModel').value=st.model||''; $('setBase').value=st.baseUrl||''; $('setRemember').checked=!!st.remember;
+  syncPlaceholders(); $('settingsDlg').showModal();
+}
+function syncPlaceholders(){ const d=window.ProvenanceLLM.PROVIDERS[$('setProvider').value]; $('setModel').placeholder=d.model||'e.g. llama3.1 or gpt-4o-mini'; $('setBase').placeholder=d.baseUrl; }
+$('setProvider').onchange=syncPlaceholders;
+$('settingsBtn').onclick=openSettings;
+$('settingsDlg').addEventListener('close',()=>{ const v=$('settingsDlg').returnValue, L=window.ProvenanceLLM;
+  if(v==='save') L.save({provider:$('setProvider').value, apiKey:$('setKey').value.trim(), model:$('setModel').value.trim(), baseUrl:$('setBase').value.trim(), remember:$('setRemember').checked});
+  else if(v==='clear') L.save({apiKey:'', remember:false});
+  else return;
+  connectAI(); });
+(async()=>{
+  // Inside Claude the page can use Claude directly; everywhere else it uses the bring-your-own-key layer.
+  if(window.claude){
+    const dl = (async()=>{ try{ return await window.claude.use('downloads'); }catch{ return null; } })();
+    try{ sample = await window.claude.use('sample'); }catch{ sample=null; }
+    downloads = await dl;
+    if(sample){ $('claudeState').textContent='Claude connected for rewriting and second opinions'; $('claudeChip').className='status on'; $('settingsBtn').hidden=true; scan(); return; }
+  }
+  downloads = window.ProvenanceLLM ? window.ProvenanceLLM.downloads : null;
+  connectAI();
+})();
+})();
+</script>
+
+</body></html>
